@@ -1,0 +1,22 @@
+/*
+ * Stylesheet order matters and mirrors the original page:
+ * 1. the page's own CSS (legacy.css),
+ * 2. Tailwind (the CDN build injected its styles AFTER the page CSS, so utilities win ties),
+ * 3. the highlights-ticker CSS (injected by script last in the original).
+ */
+@import './styles/legacy.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Highlights ticker (injected last by script in the original page). */
+.ns-ticker{display:flex;align-items:stretch;border-radius:12px;overflow:hidden;background:linear-gradient(90deg,#9a3412,#b45309);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.ns-ticker-label{flex:none;padding:8px 12px;background:rgba(0,0,0,.28);font:800 11px sans-serif;letter-spacing:.06em;display:flex;align-items:center;white-space:nowrap}
+.ns-ticker-track{flex:1;overflow:hidden;position:relative}
+.ns-ticker-inner{display:inline-block;white-space:nowrap;padding:9px 0 9px 100%;animation:nsTick var(--dur,30s) linear infinite;font:600 13px sans-serif}
+.ns-ticker-track:hover .ns-ticker-inner,.ns-ticker-track:active .ns-ticker-inner{animation-play-state:paused}
+.ns-ticker-inner a{color:#fde68a;text-decoration:underline}
+.ns-ticker-inner .sep{margin:0 20px;opacity:.7}
+@keyframes nsTick{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.ns-ticker-inner{animation:none;padding-left:0}.ns-ticker-track{overflow-x:auto}}

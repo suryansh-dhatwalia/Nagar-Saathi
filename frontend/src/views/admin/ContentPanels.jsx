@@ -1,0 +1,385 @@
+import { useState } from 'react';
+import { CAT } from '../../constants/categories';
+import { CENTRE_CATEGORIES, NEWS_TAGS } from '../../constants/content';
+import { addNews, deleteEmergencyContact, deleteNews, deleteServiceCentre, saveEmergencyContact, saveServiceCentre } from '../../store/actions/adminContent';
+import { createBannerFromInquiry } from '../../store/actions/ads';
+import { deleteListing } from '../../store/actions/listings';
+import { deleteJobSeeker } from '../../store/actions/people';
+import { openJobSeekerProfile, openListingProfile, openModal } from '../../store/actions/ui';
+import { useCatKey } from '../../store/selectors';
+import { useStore } from '../../store/store';
+
+const EMPTY = 'col-span-full bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400';
+const INPUT = 'apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500';
+const openAdminEdit = (type, id) => openModal('adminEdit', { type, id });
+
+// ---------- Emergency numbers ----------
+
+const EMPTY_EMERGENCY = { label: '', number: '', dept: '', color: 'rose' };
+
+export function EmergencyPanel({ hidden }) {
+  const contacts = useStore((s) => s.emergencyContacts);
+  const [editId, setEditId] = useState('');
+  const [form, setForm] = useState(EMPTY_EMERGENCY);
+  const field = (name) => ({ value: form[name], onChange: (e) => setForm({ ...form, [name]: e.target.value }) });
+  const reset = () => {
+    setEditId('');
+    setForm(EMPTY_EMERGENCY);
+  };
+  const edit = (em) => {
+    setEditId(em.id);
+    setForm({ label: em.label, number: em.number, dept: em.dept, color: em.color });
+  };
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    saveEmergencyContact(editId, form);
+    reset();
+  };
+  const editing = editId ? contacts.find((c) => c.id === editId) : null;
+
+  return (
+    <div id="admin-panel-emergency" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 lg:grid-cols-3 gap-6`}>
+      <div className="apna-surface bg-darksurface rounded-2xl border border-darkborder p-5 h-fit">
+        <h3 id="em-form-title" className="apna-text-main text-base font-extrabold text-white mb-1">
+          {editId ? `Edit Helpline: ${editing ? editing.label : form.label}` : 'Add / Edit Emergency Number'}
+        </h3>
+        <p className="apna-text-muted text-xs text-slate-400 mb-4">Update Fire Brigade, Police, Ambulance, or add new emergency helplines.</p>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <input type="hidden" id="em-edit-id" value={editId} />
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Helpline Label *</label>{' '}
+            <input type="text" id="em-label" required placeholder="e.g. Fire Brigade" className={INPUT} {...field('label')} />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Phone Number *</label>{' '}
+            <input type="text" id="em-number" required placeholder="e.g. 101" className={INPUT} {...field('number')} />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Station / Note *</label>{' '}
+            <input type="text" id="em-dept" required placeholder="e.g. Tinsukia Fire Station (24x7)" className={INPUT} {...field('dept')} />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Color Tag *</label>{' '}
+            <select id="em-color" className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-slate-200 focus:outline-none focus:border-emerald-500" {...field('color')}>
+              <option value="rose">Crimson Red (Fire / Critical)</option>
+              <option value="blue">Police Blue</option>
+              <option value="emerald">Emerald Green (Ambulance)</option>
+              <option value="amber">Amber Gold (Utility / Helpline)</option>
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-sm transition">
+              Save Number
+            </button>{' '}
+            <button type="button" id="em-cancel-edit" onClick={reset} className={`${editId ? '' : 'hidden '}bg-darkcard text-slate-200 border border-darkborder font-bold px-3.5 py-2.5 rounded-xl text-xs`}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+      <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4" id="admin-emergency-list">
+        {contacts.map((em) => (
+          <div key={em.id} className="apna-card bg-darkcard rounded-2xl border border-darkborder p-4 flex flex-col justify-between">
+            <div>
+              <span className="text-xs font-extrabold uppercase text-rose-400">{em.label}</span>
+              <p className="apna-text-main text-2xl font-extrabold text-white mt-0.5">{em.number}</p>
+              <p className="text-xs text-slate-400 mt-1 mb-3">{em.dept}</p>
+            </div>
+            <div className="flex gap-2 pt-2 border-t border-darkborder">
+              <button onClick={() => edit(em)} className="flex-1 bg-slate-800 hover:bg-emerald-600 text-white text-xs font-bold py-2 rounded-xl transition">Edit</button>
+              <button onClick={() => deleteEmergencyContact(em.id)} className="bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl transition">Delete</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Authorised service centres ----------
+
+const EMPTY_CENTRE = { name: '', brand: '', category: CENTRE_CATEGORIES[0], address: '', phone: '', hours: '' };
+
+export function CentresPanel({ hidden }) {
+  const centres = useStore((s) => s.serviceCentres);
+  const [editId, setEditId] = useState('');
+  const [form, setForm] = useState(EMPTY_CENTRE);
+  const field = (name) => ({ value: form[name], onChange: (e) => setForm({ ...form, [name]: e.target.value }) });
+  const reset = () => {
+    setEditId('');
+    setForm(EMPTY_CENTRE);
+  };
+  const edit = (sc) => {
+    setEditId(sc.id);
+    setForm({ name: sc.name, brand: sc.brand, category: sc.category, address: sc.address, phone: sc.phone, hours: sc.hours });
+  };
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    saveServiceCentre(editId, form);
+    reset();
+  };
+
+  return (
+    <div id="admin-panel-centres" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 lg:grid-cols-3 gap-6`}>
+      <div className="apna-surface bg-darksurface rounded-2xl border border-darkborder p-5 h-fit">
+        <h3 id="centre-form-title" className="apna-text-main text-base font-extrabold text-white mb-1">{editId ? 'Edit Service Centre' : 'Add Authorised Service Centre'}</h3>
+        <p className="apna-text-muted text-xs text-slate-400 mb-4">Admin-only registry for official brand warranty & repair centres in Tinsukia.</p>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <input type="hidden" id="centre-edit-id" value={editId} />
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Centre Name *</label>{' '}
+            <input type="text" id="centre-name" required placeholder="e.g. HP World & Authorised Care" className={INPUT} {...field('name')} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Brand *</label>{' '}
+              <input type="text" id="centre-brand" required placeholder="HP / Samsung" className={INPUT} {...field('brand')} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Category *</label>{' '}
+              <select id="centre-category" className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-xs text-slate-200 focus:outline-none focus:border-emerald-500" {...field('category')}>
+                {CENTRE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Full Address *</label>{' '}
+            <input type="text" id="centre-address" required placeholder="GNB Road, Tinsukia" className={INPUT} {...field('address')} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Phone *</label>{' '}
+              <input type="tel" id="centre-phone" required placeholder="0374-2335566" className={INPUT} {...field('phone')} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Hours *</label>{' '}
+              <input type="text" id="centre-hours" required placeholder="10 AM - 6 PM" className={INPUT} {...field('hours')} />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition">
+              Save Centre
+            </button>{' '}
+            <button type="button" id="centre-cancel-edit" onClick={reset} className={`${editId ? '' : 'hidden '}bg-darkcard text-slate-200 border border-darkborder font-bold px-3.5 py-2.5 rounded-xl text-xs`}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+      <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4" id="admin-centres-list">
+        {centres.length === 0 ? (
+          <div className={EMPTY}>No authorised service centres added yet.</div>
+        ) : (
+          centres.map((sc) => (
+            <div key={sc.id} className="apna-card bg-darkcard rounded-2xl border border-darkborder p-4 flex flex-col justify-between">
+              <div>
+                <span className="text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded">{sc.brand}</span>
+                <h4 className="apna-text-main font-extrabold text-white text-sm mt-1.5">{sc.name}</h4>
+                <p className="text-xs text-slate-400 mt-1">{sc.address}</p>
+                <p className="text-xs font-bold text-slate-300 mt-1">📞 {sc.phone}</p>
+              </div>
+              <div className="flex gap-2 pt-3 mt-3 border-t border-darkborder">
+                <button onClick={() => edit(sc)} className="flex-1 bg-slate-800 hover:bg-emerald-600 text-white text-xs font-bold py-2 rounded-xl transition">Edit</button>
+                <button onClick={() => deleteServiceCentre(sc.id)} className="bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl transition">Delete</button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- News ----------
+
+export function NewsPanel({ hidden }) {
+  const newsItems = useStore((s) => s.newsItems);
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const el = form.elements;
+    addNews({
+      title: el['news-title'].value,
+      source: el['news-source'].value,
+      tag: el['news-tag'].value,
+      url: el['news-url'].value,
+      summary: el['news-summary'].value,
+    });
+    form.reset();
+  };
+
+  return (
+    <div id="admin-panel-news" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 lg:grid-cols-3 gap-6`}>
+      <div className="apna-surface bg-darksurface rounded-2xl border border-darkborder p-5 h-fit">
+        <h3 className="apna-text-main text-base font-extrabold text-white mb-1">Add City News Link</h3>
+        <p className="apna-text-muted text-xs text-slate-400 mb-4">Publish external local news links directly to the Home Page & News feed.</p>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Headline *</label>{' '}
+            <input type="text" id="news-title" required placeholder="e.g. Tinsukia New Flyover Update" className={INPUT} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Source *</label>{' '}
+              <input type="text" id="news-source" required placeholder="Assam Tribune" className={INPUT} />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">Tag *</label>{' '}
+              <select id="news-tag" className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+                {NEWS_TAGS.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">News URL *</label>{' '}
+            <input type="url" id="news-url" required placeholder="https://..." className={INPUT} />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">Summary</label>{' '}
+            <textarea id="news-summary" rows="2" placeholder="Brief 1-line summary..." className={INPUT}></textarea>
+          </div>
+          <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition">
+            Publish News Link
+          </button>
+        </form>
+      </div>
+      <div className="lg:col-span-2 space-y-3" id="admin-news-list">
+        {newsItems.length === 0 ? (
+          <div className="bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400">No news links published yet.</div>
+        ) : (
+          newsItems.map((n) => (
+            <div key={n.id} className="apna-card bg-darkcard rounded-2xl border border-darkborder p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-extrabold uppercase bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded">{n.tag} • {n.source}</span>
+                <h4 className="apna-text-main font-bold text-white text-sm mt-1">{n.title}</h4>
+                <a href={n.url} target="_blank" rel="noopener" className="text-xs text-emerald-400 hover:underline break-all">{n.url}</a>
+              </div>
+              <button onClick={() => deleteNews(n.id)} className="shrink-0 bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl transition">Delete</button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Live listings ----------
+
+export function LiveListingsPanel({ hidden }) {
+  const listings = useStore((s) => s.listings);
+  const jobSeekers = useStore((s) => s.jobSeekers);
+  const catKey = useCatKey();
+  const liveServices = listings.filter((l) => l.status === 'approved');
+  const liveCandidates = jobSeekers.filter((j) => j.status === 'approved');
+
+  return (
+    <div id="admin-panel-live" className={hidden ? 'hidden' : ''}>
+      <div className="apna-surface bg-darksurface rounded-2xl border border-darkborder overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[600px]">
+            <thead>
+              <tr className="bg-darkcard border-b border-darkborder text-xs font-bold uppercase text-slate-400">
+                <th className="py-3.5 px-4">Name & Contact</th>
+                <th className="py-3.5 px-4">Category / Specialization</th>
+                <th className="py-3.5 px-4">Portal</th>
+                <th className="py-3.5 px-4">Location</th>
+                <th className="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-live-table" className="divide-y divide-darkborder text-sm">
+              {liveServices.map((item) => (
+                <tr key={item.id}>
+                  <td className="py-3 px-4"><p className="apna-text-main font-bold text-white">{item.name}</p><p className="text-xs text-slate-400">{item.phone}</p></td>
+                  <td className="py-3 px-4">
+                    <span className="text-xs font-semibold text-emerald-400">
+                      {item.category}
+                      {catKey(item.category) === CAT.DOCTORS && item.subCategory ? ' (' + item.subCategory + ')' : ''}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-xs text-slate-300">Service Directory</td>
+                  <td className="py-3 px-4 text-xs text-slate-400">{item.locality}</td>
+                  <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+                    <button onClick={() => openListingProfile(item.id)} className="text-xs font-bold text-emerald-400 hover:underline">Preview</button>{' '}
+                    <button onClick={() => openAdminEdit('listing', item.id)} className="text-xs font-bold text-sky-400 hover:underline">✏️ Edit</button>{' '}
+                    <button onClick={() => deleteListing(item.id)} className="text-xs font-bold text-rose-400 hover:underline">Remove</button>
+                  </td>
+                </tr>
+              ))}
+              {liveCandidates.map((js) => (
+                <tr key={js.id}>
+                  <td className="py-3 px-4"><p className="apna-text-main font-bold text-white">{js.name}</p><p className="text-xs text-slate-400">{js.phone}</p></td>
+                  <td className="py-3 px-4"><span className="text-xs font-semibold text-amber-400">{js.qualification} ({js.experienceYears}y)</span></td>
+                  <td className="py-3 px-4 text-xs text-slate-300">Job Seeker</td>
+                  <td className="py-3 px-4 text-xs text-slate-400">{js.address}</td>
+                  <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+                    <button onClick={() => openJobSeekerProfile(js.id)} className="text-xs font-bold text-emerald-400 hover:underline">Preview</button>{' '}
+                    <button onClick={() => openAdminEdit('jobseeker', js.id)} className="text-xs font-bold text-sky-400 hover:underline">✏️ Edit</button>{' '}
+                    <button onClick={() => deleteJobSeeker(js.id)} className="text-xs font-bold text-rose-400 hover:underline">Remove</button>
+                  </td>
+                </tr>
+              ))}
+              {liveServices.length + liveCandidates.length === 0 && (
+                <tr><td colSpan="5" className="py-6 text-center text-xs text-slate-400">No live listings yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Ad inquiries & contributors ----------
+
+export function InquiriesPanel({ hidden }) {
+  const inquiries = useStore((s) => s.inquiries);
+  return (
+    <div id="admin-panel-inquiries" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 md:grid-cols-2 gap-4`}>
+      {inquiries.length === 0 ? (
+        <div className={EMPTY}>No advertisement inquiries received yet.</div>
+      ) : (
+        inquiries.map((inq) => (
+          <div key={inq.id} className="apna-card bg-darkcard rounded-2xl border border-darkborder p-4">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-bold text-amber-400">{inq.slot}</span>
+              <span className="text-[11px] text-slate-400">{inq.date}</span>
+            </div>
+            <h4 className="apna-text-main font-extrabold text-white text-base">{inq.business}</h4>
+            <p className="text-xs text-slate-300 mt-1">{inq.name} • <a href={`tel:${inq.phone}`} className="text-emerald-400 font-bold">{inq.phone}</a></p>
+            <p className="text-xs text-slate-400 mt-2">{inq.message}</p>
+            <button onClick={() => createBannerFromInquiry(inq.id)} className="mt-3 w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded-xl transition">📢 Create banner for this order</button>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+export function ContributorsPanel({ hidden }) {
+  const contributors = useStore((s) => s.contributors);
+  return (
+    <div id="admin-panel-contributors" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`}>
+      {contributors.length === 0 ? (
+        <div className={EMPTY}>No registered contributors yet.</div>
+      ) : (
+        contributors.map((c) => (
+          <div key={c.id || c.handle} className="apna-card bg-darkcard rounded-2xl border border-cyan-500/30 p-4 flex items-center justify-between">
+            <div>
+              <h4 className="apna-text-main font-extrabold text-white text-sm">{c.name}</h4>
+              <p className="text-xs font-bold text-cyan-400">{c.handle}</p>
+              <p className="text-xs text-slate-400 mt-0.5">📞 {c.phone} • 📍 {c.area}</p>
+            </div>
+            <div className="text-right bg-amber-500/15 border border-amber-500/30 px-3 py-1.5 rounded-xl">
+              <span className="text-base font-extrabold text-amber-400 block">{c.points}</span>
+              <span className="text-[10px] text-amber-200 uppercase font-bold">Pts</span>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}

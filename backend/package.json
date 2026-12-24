@@ -1,0 +1,25 @@
+{
+  "name": "nagarsaathi-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "NagarSaathi API server (Express + PostgreSQL)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --env-file-if-exists=.env --watch src/index.js",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
+    "test": "node --test test/",
+    "bundle": "bash scripts/bundle.sh"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1"
+  }
+}

@@ -1,0 +1,193 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  NagarSaathi hosting: private S3 bucket for the website, served through CloudFront (HTTPS),
+  with /api/* forwarded to the API server, security headers and an optional custom domain.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: ''
+    Description: >
+      Optional custom domain, e.g. www.nagarsaathi.in. Leave empty to use the
+      *.cloudfront.net address only.
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: >
+      Required only with DomainName: the ARN of an ACM certificate for that domain.
+      The certificate MUST be in us-east-1 (N. Virginia), whatever region this stack is in.
+  ApiOriginDomain:
+    Type: String
+    Default: ''
+    Description: >
+      Domain of the API server, without https://, e.g. api.nagarsaathi.in: a name you own that
+      points (CNAME) to the Elastic Beanstalk load balancer, which has an ACM certificate for it.
+      CloudFront checks that certificate, so this cannot be the *.elasticbeanstalk.com address.
+      Leave empty until the API is deployed.
+  ApiOriginProtocol:
+    Type: String
+    Default: https-only
+    AllowedValues: [https-only, http-only]
+    Description: >
+      https-only (use this): CloudFront talks to the API over HTTPS, so passwords and form data
+      are encrypted all the way. http-only sends them unencrypted between CloudFront and the
+      API: only for a short private test, never with real users.
+  OriginSecret:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: >
+      Strongly recommended. Same value as ORIGIN_SECRET on the API server. CloudFront sends it
+      on every API request so the server refuses requests that do not come through CloudFront.
+
+Conditions:
+  HasDomain: !And
+    - !Not [!Equals [!Ref DomainName, '']]
+    - !Not [!Equals [!Ref CertificateArn, '']]
+  HasApi: !Not [!Equals [!Ref ApiOriginDomain, '']]
+  HasOriginSecret: !Not [!Equals [!Ref OriginSecret, '']]
+
+Resources:
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled # lets you roll back a bad deploy
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldVersions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-oac'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-security-headers'
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: true
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: SAMEORIGIN
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: NagarSaathi website
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200 # includes India edge locations
+        Aliases: !If [HasDomain, [!Ref DomainName], !Ref 'AWS::NoValue']
+        ViewerCertificate: !If
+          - HasDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: s3-site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+          - !If
+            - HasApi
+            - Id: api
+              DomainName: !Ref ApiOriginDomain
+              CustomOriginConfig:
+                OriginProtocolPolicy: !Ref ApiOriginProtocol
+                HTTPPort: 80
+                HTTPSPort: 443
+                OriginSSLProtocols: [TLSv1.2]
+                OriginReadTimeout: 60
+              OriginCustomHeaders: !If
+                - HasOriginSecret
+                - - HeaderName: X-Origin-Secret
+                    HeaderValue: !Ref OriginSecret
+                - !Ref 'AWS::NoValue'
+            - !Ref 'AWS::NoValue'
+        DefaultCacheBehavior:
+          TargetOriginId: s3-site
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed "CachingOptimized"
+          ResponseHeadersPolicyId: !Ref SecurityHeaders
+        # The API: never cached; forwards every header (login tokens), cookie and query string.
+        CacheBehaviors: !If
+          - HasApi
+          - - PathPattern: /api/*
+              TargetOriginId: api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachedMethods: [GET, HEAD]
+              Compress: true
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # AWS managed "CachingDisabled"
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # AWS managed "AllViewerExceptHostHeader"
+              ResponseHeadersPolicyId: !Ref SecurityHeaders
+          - !Ref 'AWS::NoValue'
+        # No error-page rewrite: the website uses #hash links, and a rewrite would also turn
+        # API errors (401, 403, 404) into the home page.
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${SiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+
+Outputs:
+  BucketName:
+    Description: Upload the built site here (deploy.sh does it for you).
+    Value: !Ref SiteBucket
+  DistributionId:
+    Description: Used by deploy.sh to clear the CDN cache.
+    Value: !Ref Distribution
+  WebsiteURL:
+    Description: Your live site address.
+    Value: !If
+      - HasDomain
+      - !Sub 'https://${DomainName}'
+      - !Sub 'https://${Distribution.DomainName}'
+  CloudFrontDomain:
+    Description: Point your domain's CNAME (or Route 53 alias) record at this.
+    Value: !GetAtt Distribution.DomainName

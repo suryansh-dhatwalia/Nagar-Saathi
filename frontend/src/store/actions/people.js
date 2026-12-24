@@ -1,0 +1,231 @@
+import { api } from '../../lib/api';
+import { makeId, todayDisplayDate } from '../../lib/format';
+import { getState, setState } from '../store';
+import { describeId, logAdmin } from './activityLog';
+import { adminRemove, adminSave, handleRemoteError, remote, submitOnce } from './sync';
+import { showToast } from './toast';
+import { closeModal, openLoginModal } from './ui';
+
+// ---------- Job seekers ----------
+
+/** Submits the job seeker form. Resolves to true on success. */
+export const submitJobSeeker = (form) => submitOnce('jobseeker', () => sendJobSeeker(form));
+
+async function sendJobSeeker(form) {
+  const languages = [...form.languages, ...(form.otherLanguage.trim() ? [form.otherLanguage.trim()] : [])].join(', ');
+  if (!languages) {
+    showToast('Please tick at least one language you know.', 'error');
+    return false;
+  }
+  const s = getState();
+  const seeker = {
+    id: makeId('js'),
+    city: s.activeCity,
+    name: form.name.trim(),
+    address: form.address.trim(),
+    qualification: form.qualification,
+    drivingLicence: form.drivingLicence || 'No',
+    phone: form.phone.trim(),
+    languages,
+    pastJobInfo: form.pastJob.trim(),
+    experienceYears: Number(form.experienceYears) || 0,
+    doingJobNow: form.doingJobNow,
+    contributorHandle: '',
+    status: 'pending',
+  };
+  try {
+    const saved = await api.post('/job-seekers', seeker);
+    setState({ jobSeekers: [saved, ...getState().jobSeekers] });
+  } catch (error) {
+    handleRemoteError(error);
+    return false;
+  }
+  closeModal('jobSeekerForm');
+  showToast(`Candidate form submitted for ${s.activeCity}! It will go live after admin verification.`, 'success');
+  return true;
+}
+
+export function approveJobSeeker(id) {
+  const detail = describeId(id);
+  const s = getState();
+  const seeker = s.jobSeekers.find((j) => j.id === id);
+  if (seeker) {
+    const approved = { ...seeker, status: 'approved' };
+    setState({ jobSeekers: s.jobSeekers.map((j) => (j.id === id ? approved : j)) });
+    adminSave('jobSeekers', approved);
+    showToast(`Candidate "${seeker.name}" is now Verified & Live!`, 'success');
+  }
+  logAdmin('Approved job seeker', detail);
+}
+
+export function deleteJobSeeker(id) {
+  const detail = describeId(id);
+  setState({ jobSeekers: getState().jobSeekers.filter((j) => j.id !== id) });
+  adminRemove('jobSeekers', id);
+  showToast('Candidate record removed.', 'info');
+  logAdmin('Removed job seeker', detail);
+}
+
+// ---------- Blood donors, blood requests & help requests ----------
+
+const WELFARE_LABELS = {
+  donate_blood: '🩸 Blood Donor',
+  need_blood: '🆘 Urgent Blood Request',
+  need_help: '🆘 Help Request',
+};
+
+export const submitWelfareForm = (type, form) => submitOnce('welfare', () => sendWelfareForm(type, form));
+
+async function sendWelfareForm(type, form) {
+  const s = getState();
+  const record = {
+    id: makeId('wf'),
+    city: s.activeCity,
+    type,
+    typeLabel: WELFARE_LABELS[type] || 'Citizen Welfare',
+    name: form.name.trim(),
+    phone: form.phone.trim(),
+    bloodGroup: type === 'need_help' ? '' : form.bloodGroup,
+    extra: type === 'need_help' ? form.needyType : form.extra.trim(),
+    // The consent box is only shown (and required) for donors and help requests.
+    consent: type === 'need_blood' ? false : form.consent,
+    approved: type === 'donate_blood',
+    address: form.address.trim(),
+    notes: form.notes.trim(),
+    date: todayDisplayDate(),
+  };
+  try {
+    const saved = await api.post('/welfare', record);
+    setState({ welfareSubmissions: [saved, ...getState().welfareSubmissions] });
+  } catch (error) {
+    handleRemoteError(error);
+    return false;
+  }
+  closeModal('welfare');
+  let message = `${WELFARE_LABELS[type]} form submitted! The team will see it in the Admin Panel.`;
+  if (type === 'donate_blood') message = 'Thank you! You are now listed as a blood donor on the homepage.';
+  if (type === 'need_help') message = 'Help request submitted. It will appear to social workers after admin verification.';
+  showToast(message, 'success');
+  return true;
+}
+
+export function approveWelfare(id) {
+  const detail = describeId(id);
+  const s = getState();
+  const record = s.welfareSubmissions.find((w) => w.id === id);
+  if (record) {
+    const approved = { ...record, approved: true };
+    setState({ welfareSubmissions: s.welfareSubmissions.map((w) => (w.id === id ? approved : w)) });
+    adminSave('welfareSubmissions', approved);
+    showToast('Help request approved and visible to social workers.', 'success');
+  }
+  logAdmin('Approved help request', detail);
+}
+
+export function deleteWelfareSubmission(id) {
+  const detail = describeId(id);
+  setState({ welfareSubmissions: getState().welfareSubmissions.filter((w) => w.id !== id) });
+  adminRemove('welfareSubmissions', id);
+  showToast('Record removed.', 'info');
+  logAdmin('Removed blood/help form', detail);
+}
+
+// ---------- Community forum ----------
+
+export const submitCommunityPost = (form) => submitOnce('community', () => sendCommunityPost(form));
+
+async function sendCommunityPost(form) {
+  const s = getState();
+  if (!s.settings.community) {
+    showToast('Community Forum is coming soon.', 'info');
+    return false;
+  }
+  if (!s.loggedInUser || !s.loggedInUser.email) {
+    openLoginModal();
+    showToast('Please login with your Email ID before posting a problem.', 'error');
+    return false;
+  }
+  const post = {
+    id: makeId('post'),
+    city: s.activeCity,
+    title: form.title.trim(),
+    category: form.category,
+    area: form.area.trim(),
+    desc: form.desc.trim(),
+    authorName: s.loggedInUser.name,
+    authorEmail: s.loggedInUser.email,
+    upvotes: 1,
+    date: todayDisplayDate(),
+  };
+  try {
+    const saved = await api.post('/community', post);
+    setState({ communityPosts: [saved, ...getState().communityPosts] });
+  } catch (error) {
+    handleRemoteError(error);
+    return false;
+  }
+  showToast('Your city problem post has been published to the Community Forum!', 'success');
+  return true;
+}
+
+export function upvoteCommunityPost(postId) {
+  const s = getState();
+  if (!s.settings.community) {
+    showToast('Community Forum is coming soon.', 'info');
+    return;
+  }
+  setState({ communityPosts: s.communityPosts.map((p) => (p.id === postId ? { ...p, upvotes: (p.upvotes || 0) + 1 } : p)) });
+  remote(api.post(`/community/${encodeURIComponent(postId)}/upvote`));
+}
+
+// ---------- Contributors ----------
+
+/**
+ * Registers a contributor, or recognises a returning phone number (checked on the server,
+ * which makes the unique handle). Resolves to 'new' | 'existing' | null on failure.
+ */
+export const registerContributor = (form) => submitOnce('contributor', () => sendContributor(form));
+
+async function sendContributor(form) {
+  let response;
+  try {
+    response = await api.post('/contributors', { name: form.name.trim(), phone: form.phone.trim(), area: form.area.trim() });
+  } catch (error) {
+    handleRemoteError(error);
+    return null;
+  }
+  const { result, contributor } = response;
+  setState({ currentContributorHandle: contributor.handle });
+  if (result === 'existing') {
+    showToast(`Welcome back ${contributor.name}! Your Unique Contributor Name is ${contributor.handle}`, 'info');
+    return 'existing';
+  }
+  setState({ contributors: [contributor, ...getState().contributors.filter((c) => c.id !== contributor.id)] });
+  showToast(`Registered! Your Unique Contributor Name is ${contributor.handle}`, 'success');
+  return 'new';
+}
+
+// ---------- Advertising enquiries ----------
+
+export const submitAdInquiry = (form, slotLabel) => submitOnce('inquiry', () => sendAdInquiry(form, slotLabel));
+
+async function sendAdInquiry(form, slotLabel) {
+  const inquiry = {
+    id: makeId('inq'),
+    business: form.business.trim(),
+    name: form.name.trim(),
+    phone: form.phone.trim(),
+    slot: slotLabel,
+    message: form.message.trim() || 'Interested in advertising poster.',
+    date: 'Just now',
+  };
+  try {
+    await api.post('/inquiries', inquiry);
+  } catch (error) {
+    handleRemoteError(error);
+    return false;
+  }
+  closeModal('advertise');
+  showToast('Advertisement inquiry sent to Admin!', 'success');
+  return true;
+}

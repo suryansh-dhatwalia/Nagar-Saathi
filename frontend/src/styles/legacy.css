@@ -1,0 +1,262 @@
+  html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .fade-in { animation: fadeIn 0.25s ease-out; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* Light-mode surface overrides when user toggles Light Theme */
+  html:not(.dark) body { background-color: #f8fafc; color: #1e293b; }
+  html:not(.dark) .apna-topbar { background-color: #0f172a; color: #e2e8f0; border-color: #1e293b; }
+  html:not(.dark) .apna-header { background-color: rgba(255, 255, 255, 0.96); border-color: #e2e8f0; }
+  html:not(.dark) .apna-card { background-color: #ffffff; border-color: #e2e8f0; color: #0f172a; }
+  html:not(.dark) .apna-card:hover { border-color: #10b981; background-color: #f0fdf4; }
+  html:not(.dark) .apna-surface { background-color: #ffffff; border-color: #e2e8f0; }
+  html:not(.dark) .apna-subbox { background-color: #f8fafc; border-color: #e2e8f0; color: #334155; }
+  html:not(.dark) .apna-input { background-color: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+  html:not(.dark) .apna-text-main { color: #0f172a; }
+  html:not(.dark) .apna-text-sub { color: #475569; }
+  html:not(.dark) .apna-text-muted { color: #64748b; }
+  html:not(.dark) .apna-nav-pill { color: #475569; }
+  html:not(.dark) .apna-nav-pill:hover { background-color: #f1f5f9; color: #0f172a; }
+  html:not(.dark) .apna-nav-pill-active { background-color: #d1fae5 !important; color: #047857 !important; }
+  /* Dark-gradient banners keep readable (white) text in light theme */
+  html:not(.dark) [class*="bg-gradient-to-"][class*="950"] .apna-text-main { color: #ffffff !important; }
+  html:not(.dark) [class*="bg-gradient-to-"][class*="950"] .apna-text-sub { color: #cbd5e1 !important; }
+  html:not(.dark) [class*="bg-gradient-to-"][class*="950"] .apna-text-muted { color: #94a3b8 !important; }
+  /* Checkboxes/radios must not inherit the "width:100%" rule used for text inputs */
+  input[type="checkbox"], input[type="radio"]:not(.sr-only) { width: 1.1rem !important; min-width: 1.1rem; height: 1.1rem; flex: none; padding: 0; }
+  /* Readable form labels / hints inside dialogs in light theme */
+  html:not(.dark) #service-modal .text-slate-300, html:not(.dark) #jobseeker-modal .text-slate-300,
+  html:not(.dark) #welfare-modal .text-slate-300, html:not(.dark) #advertise-modal .text-slate-300,
+  html:not(.dark) #email-login-modal .text-slate-300 { color: #334155; }
+  html:not(.dark) #service-modal .text-slate-400, html:not(.dark) #jobseeker-modal .text-slate-400,
+  html:not(.dark) #welfare-modal .text-slate-400, html:not(.dark) #advertise-modal .text-slate-400,
+  html:not(.dark) #email-login-modal .text-slate-400 { color: #64748b; }
+/* =========================================================
+   NagarSaathi responsive/mobile layout improvements
+   ========================================================= */
+*, *::before, *::after { box-sizing: border-box; }
+img, video, iframe { max-width: 100%; }
+button, input, select, textarea { max-width: 100%; }
+@media (max-width: 767px) {
+  html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
+  body { min-width: 320px; }
+  /* Header: place brand/actions on first row and navigation below */
+  .apna-header > div > div {
+    height: auto !important;
+    min-height: 58px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .apna-header > div > div > nav {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-start !important;
+    padding: 2px 0 4px;
+    margin: 0;
+  }
+  .apna-header > div > div > nav button { min-height: 36px; }
+  .apna-header > div > div > div:last-child {
+    margin-left: auto;
+    max-width: 58%;
+  }
+  .apna-header > div > div > div:last-child button {
+    font-size: 11px;
+    padding: 7px 8px;
+  }
+  /* Avoid narrow side gutters and cramped cards */
+  main .max-w-7xl { max-width: 100%; }
+  main .apna-surface { min-width: 0; }
+  main section > .max-w-7xl,
+  main section > div.max-w-7xl { padding-left: 12px; padding-right: 12px; }
+  .apna-card, .apna-surface { overflow-wrap: anywhere; }
+  /* Mobile forms and controls */
+  input, select, textarea { min-width: 0; width: 100%; font-size: 16px !important; }
+  button { touch-action: manipulation; }
+  label { overflow-wrap: anywhere; }
+  #service-modal .grid.grid-cols-2,
+  #jobseeker-modal .grid.grid-cols-2,
+  #service-modal .grid.grid-cols-3,
+  #jobseeker-modal .grid.grid-cols-3 { grid-template-columns: minmax(0, 1fr) !important; }
+  #service-modal .grid.grid-cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  /* Dialogs should fit the screen and scroll internally */
+  .fixed.inset-0.z-50,
+  .fixed.inset-0.z-\[60\] {
+    align-items: flex-start !important;
+    justify-content: center !important;
+    padding: 8px !important;
+    overflow-y: auto !important;
+  }
+  #service-modal > div,
+  #jobseeker-modal > div,
+  #profile-modal > div,
+  #advertise-modal > div,
+  #email-login-modal > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    max-height: calc(100dvh - 16px) !important;
+    border-radius: 14px;
+  }
+  #service-modal .max-h-\[82vh\],
+  #jobseeker-modal .max-h-\[82vh\],
+  #profile-modal .max-h-\[80vh\] {
+    max-height: calc(100dvh - 150px) !important;
+    overflow-y: auto !important;
+  }
+  /* Search/filter bars and action groups wrap instead of clipping */
+  .flex.items-center.gap-2.overflow-x-auto,
+  .flex.items-center.gap-1\.5.overflow-x-auto { max-width: 100%; }
+  .flex.flex-wrap { min-width: 0; }
+  .grid { min-width: 0; }
+  .grid > * { min-width: 0; }
+  .overflow-x-auto { max-width: 100%; }
+  table { white-space: nowrap; }
+  /* Better readable spacing on smaller screens */
+  h1 { font-size: clamp(1.35rem, 6vw, 1.9rem); line-height: 1.2; }
+  h2 { line-height: 1.25; }
+  .p-6 { padding: 1rem; }
+  .px-6 { padding-left: 1rem; padding-right: 1rem; }
+  .text-4xl { font-size: 1.9rem; }
+  .text-3xl { font-size: 1.6rem; }
+  .toast-container { left: 8px; right: 8px; width: auto; }
+}
+@media (max-width: 420px) {
+  .apna-header > div > div > div:last-child { max-width: 62%; }
+  #user-auth-btn span { font-size: 10px; }
+  #categories-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid.grid-cols-2:not(#categories-grid) { column-gap: 8px; }
+  .rounded-2xl { border-radius: 14px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .apna-header > div > div { flex-wrap: wrap; height: auto !important; padding-top: 8px; padding-bottom: 8px; }
+  .apna-header > div > div > nav { order: 3; flex: 0 0 100%; width: 100%; justify-content: center; }
+}
+/* =========================================================
+   Final responsive polish: light-first homepage + compact weather
+   ========================================================= */
+html:not(.dark) { color-scheme: light; }
+html:not(.dark) body { background: #f8fafc !important; color: #1e293b !important; }
+/* Weather banner: approximately half the previous vertical footprint */
+#google-weather-link {
+  min-height: 38px !important;
+  padding: 5px 9px !important;
+  gap: 7px !important;
+  border-radius: 10px !important;
+}
+#google-weather-link > div { gap: 7px !important; }
+#google-weather-link > div > span:first-child { font-size: 16px !important; line-height: 1 !important; }
+#google-weather-link > div > div { line-height: 1.15 !important; }
+#google-weather-link > div > div p:last-child { font-size: 9px !important; }
+#google-weather-link > span:last-child { padding: 4px 7px !important; font-size: 9px !important; }
+/* Consistent, touch-friendly category tiles */
+#categories-grid { align-items: stretch; }
+#categories-grid > button { min-width: 0; min-height: 112px; padding: 16px 9px !important; }
+#categories-grid > button > span:last-child { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  body { min-width: 320px; }
+  .apna-topbar > div { align-items: center; gap: 8px; }
+  .apna-topbar > div > div:last-child { gap: 7px; }
+  .apna-header { position: sticky; top: 0; }
+  .apna-header > div { padding-left: 10px !important; padding-right: 10px !important; }
+  .apna-header > div > div { align-items: center; }
+  .apna-header nav { overflow-x: auto; scrollbar-width: none; }
+  .apna-header nav::-webkit-scrollbar { display: none; }
+  main { width: 100%; min-width: 0; }
+  main section, main > div { min-width: 0; }
+  #categories-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  #categories-grid > button { min-height: 100px; padding: 13px 7px !important; gap: 9px !important; }
+  #categories-grid > button > span:first-child { font-size: 30px !important; }
+  #categories-grid > button > span:last-child { font-size: 12px !important; }
+  #google-weather-link { min-height: 34px !important; padding: 4px 7px !important; }
+  .grid.grid-cols-1.lg\:grid-cols-3 { grid-template-columns: minmax(0, 1fr) !important; }
+  .apna-card, .apna-surface { min-width: 0; }
+  .flex.items-center.justify-between { flex-wrap: wrap; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+  input, select, textarea { max-width: 100%; }
+}
+@media (max-width: 380px) {
+  #categories-grid { gap: 7px !important; }
+  #categories-grid > button { min-height: 92px; }
+  .apna-topbar { padding-left: 8px !important; padding-right: 8px !important; }
+  .apna-topbar > div > div:last-child button { padding-left: 6px; padding-right: 6px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  #categories-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+/* Mobile: show all main tabs at once in two rows (4 + 3), no horizontal scroll */
+@media (max-width: 767px) {
+  .apna-header nav#main-nav,
+  .apna-header > div > div > nav#main-nav {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 6px !important;
+    overflow: visible !important;
+    padding: 2px 0 4px !important;
+  }
+  #main-nav .nav-btn {
+    grid-column: span 3;
+    white-space: normal !important;
+    text-align: center;
+    line-height: 1.15;
+    font-size: 11px !important;
+    padding: 6px 4px !important;
+    min-height: 40px;
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px;
+    min-width: 0;
+  }
+  #main-nav .nav-btn:nth-child(n+5) { grid-column: span 4; }
+  #main-nav #community-soon-tag { font-size: 8px !important; padding: 1px 4px !important; margin-left: 0 !important; }
+}
+/* All main tabs share the green look of Home; active tab gets a ring */
+#main-nav .nav-btn {
+  background-color: rgba(2, 44, 34, 0.9) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(4, 120, 87, 0.4) !important;
+}
+#main-nav .nav-btn:hover { background-color: rgba(6, 78, 59, 0.95) !important; color: #6ee7b7 !important; }
+html:not(.dark) #main-nav .nav-btn {
+  background-color: #d1fae5 !important;
+  color: #047857 !important;
+  border: 1px solid #6ee7b7 !important;
+}
+html:not(.dark) #main-nav .nav-btn:hover { background-color: #a7f3d0 !important; color: #065f46 !important; }
+#main-nav .nav-btn.apna-nav-pill-active { box-shadow: 0 0 0 2px #10b981; font-weight: 800; }
+/* ---- Same-size banners on Home ---- */
+#view-home .ns-banner { min-height: 112px; height: 100%; }
+#view-home .ns-welfare { min-height: 230px; height: 100%; }
+#view-home .ns-welfare p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#view-home .ns-callout { min-height: 190px; height: 100%; }
+#home-top-ads > * { min-height: 180px; height: 100%; }
+#home-top-ads img { width: 100%; height: 100%; object-fit: cover; }
+.ns-search-input::-webkit-search-cancel-button { display: none; }
+html:not(.dark) .ns-search-input { background-color: #ffffff; border-color: #cbd5e1; color: #0f172a; }
+@media (max-width: 767px) {
+  #view-home .ns-welfare { min-height: 200px; }
+  #view-home .ns-callout { min-height: 170px; }
+}
+/* Job seeker cards: readable colours in light theme */
+html:not(.dark) #jobs-grid .apna-subbox, html:not(.dark) #hero-results-grid .apna-subbox { color: #334155; }
+html:not(.dark) #jobs-grid .apna-subbox.bg-violet-100, html:not(.dark) #hero-results-grid .apna-subbox.bg-violet-100 { background-color: #ede9fe !important; border-color: #c4b5fd !important; color: #5b21b6 !important; }
+/* Used items: highlight seller's own posts in light theme */
+html:not(.dark) .apna-card.border-amber-400 { border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245,158,11,.25); }
+@media(max-width:639px){#header-city-subtitle{display:none!important}}
+.ns-brand{display:flex;align-items:center;gap:6px;background:#fff;border-radius:8px;padding:3px 8px;font-family:system-ui,sans-serif}
+.ns-brand img{height:36px;width:auto}
+.ns-brand b{display:block;font-size:18px;line-height:1.1;font-weight:800;color:#0f172a!important}
+.ns-brand b i{font-style:normal;color:#047857!important}
+.ns-brand small{display:block;white-space:nowrap;font-size:10.5px;line-height:1.3;font-weight:700;color:#0f172a!important}
+#reg-garment-wrapper{background:#fff!important;border:1px solid #94a3b8!important}
+#reg-garment-wrapper p,#reg-garment-wrapper label{color:#0f172a!important;font-size:13px;font-weight:600}
+#reg-garment-wrapper input{width:18px;height:18px;flex:none;accent-color:#047857;color-scheme:light}
+#admin-garment-list>span{background:#fff!important;color:#0f172a!important;border:1px solid #94a3b8!important;font-size:13px}
+#admin-garment-list button{color:#be123c!important}
