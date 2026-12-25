@@ -174,13 +174,38 @@ function TabBar({ active }) {
     ['analytics', '📊 Analytics'],
   ];
 
+  // Plain-text names for the phone dropdown (counts included).
+  const counts = { approvals: pendingServices, 'pending-jobs': pendingJobs, welfare: s.welfareSubmissions.length, contributors: s.contributors.length, market: pendingMarket };
+  const textOf = (label) => (typeof label === 'string' ? label : null);
+  const NAMES = {
+    approvals: 'Pending Services', 'pending-jobs': 'Pending Job Seekers', welfare: '🩸 Blood & Needy Forms', contributors: '🤝 Contributors', market: '🛍️ Used Items',
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2 pb-2 mb-6">
-      {tabs.map(([tab, label]) => (
-        <button key={tab} onClick={() => switchAdminSubTab(tab)} id={`adm-tab-${tab}`} className={active === tab ? TAB_ACTIVE : TAB_IDLE}>
-          {label}
-        </button>
-      ))}
+    <div className="pb-2 mb-6">
+      {/* Phones: one dropdown instead of 21 wrapped buttons */}
+      <label className="sm:hidden block">
+        <span className="apna-text-sub block text-xs font-bold text-slate-400 mb-1.5">Admin section</span>
+        <select
+          id="adm-tab-select"
+          value={active}
+          onChange={(e) => switchAdminSubTab(e.target.value)}
+          className="apna-input w-full min-h-[44px] px-3 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm font-bold text-white"
+        >
+          {tabs.map(([tab, label]) => (
+            <option key={tab} value={tab}>
+              {textOf(label) || NAMES[tab] + (counts[tab] ? ` (${counts[tab]})` : '')}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="hidden sm:flex flex-wrap items-center gap-2">
+        {tabs.map(([tab, label]) => (
+          <button key={tab} onClick={() => switchAdminSubTab(tab)} id={`adm-tab-${tab}`} className={active === tab ? TAB_ACTIVE : TAB_IDLE}>
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

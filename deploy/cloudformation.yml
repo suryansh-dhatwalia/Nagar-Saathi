@@ -78,6 +78,28 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  # Clean page addresses: /privacy and /terms serve privacy.html and terms.html,
+  # and the old .html addresses redirect to the clean ones.
+  CleanUrls:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub '${AWS::StackName}-clean-urls'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serve /privacy and /terms without .html
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        var PAGES = { '/privacy': '/privacy.html', '/privacy/': '/privacy.html', '/terms': '/terms.html', '/terms/': '/terms.html' };
+        var CLEAN = { '/privacy.html': '/privacy', '/terms.html': '/terms' };
+        function handler(event) {
+          var request = event.request;
+          if (CLEAN[request.uri]) {
+            return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: CLEAN[request.uri] } } };
+          }
+          if (PAGES[request.uri]) request.uri = PAGES[request.uri];
+          return request;
+        }
+
   SecurityHeaders:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
@@ -142,6 +164,9 @@ Resources:
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed "CachingOptimized"
           ResponseHeadersPolicyId: !Ref SecurityHeaders
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt CleanUrls.FunctionMetadata.FunctionARN
         # The API: never cached; forwards every header (login tokens), cookie and query string.
         CacheBehaviors: !If
           - HasApi

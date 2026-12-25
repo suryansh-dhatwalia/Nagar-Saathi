@@ -3,59 +3,29 @@ import { useStore } from '../../store/store';
 
 const close = () => closeModal('legal');
 
-function legalContent(type, city) {
-  if (type === 'privacy') {
-    return {
-      title: 'Privacy Policy — NagarSaathi',
-      body: (
-        <>
-          <p>
-            <strong>1. Data Collection:</strong> We collect contact details, addresses, qualifications, experience, and service descriptions submitted voluntarily by citizens, job
-            seekers, and local businesses in {city}.
-          </p>
-          <p>
-            <strong>2. Public Display:</strong> Only profiles verified and approved by the Admin are published on public directory cards so employers and residents can contact you
-            directly.
-          </p>
-        </>
-      ),
-    };
-  }
-  if (type === 'verification') {
-    return {
-      title: 'Verification & Safety Policy',
-      body: (
-        <>
-          <p>
-            <strong>1. Admin Moderation:</strong> Every new service provider and job seeker submission enters a Pending queue before going live.
-          </p>
-          <p>
-            <strong>2. Citizen Due Diligence:</strong> Employers and residents are advised to verify original ID proofs, driving licences, or medical registrations prior to hiring.
-          </p>
-        </>
-      ),
-    };
-  }
-  return {
-    title: 'Terms & Conditions — NagarSaathi',
-    body: (
-      <>
-        <p>
-          <strong>1. Platform Purpose:</strong> NagarSaathi connects residents, employers, job seekers, and local businesses across {city}, Assam.
-        </p>
-        <p>
-          <strong>2. Accurate Information:</strong> Users registering services, schools, temples, or job seeker profiles must submit accurate details.
-        </p>
-      </>
-    ),
-  };
-}
+/** The only policy shown in this modal; Terms and Privacy are full pages (/terms, /privacy). */
+const VERIFICATION = {
+  title: 'Verification & Safety Policy',
+  body: (
+    <>
+      <p>
+        <strong>1. Admin Moderation:</strong> Every new service provider and job seeker submission enters a Pending queue before going live.
+      </p>
+      <p>
+        <strong>2. Citizen Due Diligence:</strong> Employers and residents are advised to verify original ID proofs, driving licences, or medical registrations prior to hiring.
+      </p>
+      <p>
+        Full details: <a href="/terms" className="underline hover:text-emerald-400">Terms &amp; Conditions</a> and{' '}
+        <a href="/privacy" className="underline hover:text-emerald-400">Privacy Policy</a>.
+      </p>
+    </>
+  ),
+};
 
-/** Terms / Privacy / Verification policy modal. */
+/** Verification & Safety policy modal (links to the full Terms and Privacy pages). */
 export default function LegalModal() {
   const type = useStore((s) => s.modals.legal);
-  const city = useStore((s) => s.activeCity);
-  const content = type ? legalContent(type, city) : null;
+  const content = type ? VERIFICATION : null;
 
   return (
     <div id="legal-modal" className={`${type ? '' : 'hidden '}fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto`}>

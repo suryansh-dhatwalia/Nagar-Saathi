@@ -26,9 +26,12 @@ export default function JobSeekerCard({ js }) {
             🗣️ {js.languages}
           </span>
         </div>
-        <p className="apna-subbox text-xs text-slate-300 bg-darksurface p-2.5 rounded-xl border border-darkborder line-clamp-2 leading-relaxed mb-4">
-          <strong>Past Job:</strong> {js.pastJobInfo}
-        </p>
+        {/* The clamp sits on the inner text: on the padded box it would show part of a third line. */}
+        <div className="apna-subbox text-xs text-slate-300 bg-darksurface p-2.5 rounded-xl border border-darkborder leading-relaxed mb-4">
+          <p className="line-clamp-2">
+            <strong>Past Job:</strong> {js.pastJobInfo}
+          </p>
+        </div>
       </div>
       <div className="pt-3 border-t border-darkborder flex items-center gap-2">
         <button onClick={() => openJobSeekerProfile(js.id)} className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold py-2.5 px-3 rounded-xl transition">

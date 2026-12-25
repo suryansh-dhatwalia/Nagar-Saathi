@@ -7,7 +7,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
 /** Routes anyone can call: reading the site, and the public forms (all saved as "pending"). */
-export function publicRoutes(api, { repo, viewerOf, limit, config }) {
+export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientId }) {
   const submitLimit = limit('submit', 30, 10 * MINUTE, 'Too many submissions from your network. Please try again in a few minutes.');
 
   async function insertNew(name, record, logAction) {
@@ -24,10 +24,13 @@ export function publicRoutes(api, { repo, viewerOf, limit, config }) {
     data.meta = {
       admin: viewer.admin,
       // Who the session cookie belongs to (the page cannot read the cookie itself).
-      user: viewer.email ? { email: viewer.email, name: viewer.name } : null,
+      user: viewer.email ? { email: viewer.email, name: viewer.name, picture: viewer.picture } : null,
       adminPasswordSet: rows[0].n > 0,
       adminSetupAllowed: config.allowAdminSetup && rows[0].n === 0,
       adminSetupNeedsCode: !!config.adminSetupCode,
+      // The Client ID the server verifies sign-ins against (GOOGLE_CLIENT_ID, else the admin setting),
+      // so the website's Google button always uses the same one.
+      googleClientId: await googleClientId(),
     };
     res.json(data);
   });

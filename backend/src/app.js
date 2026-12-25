@@ -49,7 +49,7 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
 
   async function viewerOf(req) {
     if (req.viewer) return req.viewer;
-    const viewer = { admin: false, adminId: null, email: '', name: '' };
+    const viewer = { admin: false, adminId: null, email: '', name: '', picture: '' };
     const adminToken = req.get('x-admin-token');
     if (adminToken) {
       const claims = await tokens.verifyAdmin(adminToken);
@@ -66,6 +66,7 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
     if (user) {
       viewer.email = user.email;
       viewer.name = user.name || '';
+      viewer.picture = user.picture || '';
     }
     req.viewer = viewer;
     return viewer;

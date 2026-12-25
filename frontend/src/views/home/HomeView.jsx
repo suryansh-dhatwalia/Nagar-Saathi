@@ -24,7 +24,9 @@ function useNewsBanner(activeCity) {
   const item = newsItems[index % newsItems.length];
   return {
     bannerHeadline: item.title,
-    bannerMeta: `${item.tag} • ${item.source} (${item.date || 'Latest'}) — ${item.summary || ''}`,
+    bannerMeta: [[item.tag, item.source].filter(Boolean).join(' • '), `(${item.date || 'Latest'})`, item.summary ? '— ' + item.summary : '']
+      .filter(Boolean)
+      .join(' '),
   };
 }
 
@@ -42,26 +44,30 @@ export default function HomeView({ hidden }) {
       </div>
       {/* HOME PAGE DEDICATED APPLY JOB & LIST SERVICE ACTION BAR */}
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3">
-        <div className="apna-surface bg-darksurface border border-darkborder rounded-2xl p-3.5 sm:p-4 shadow-md flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="apna-surface bg-darksurface border border-darkborder rounded-2xl p-3.5 sm:p-4 shadow-md flex flex-col xl:flex-row xl:items-center gap-3 xl:gap-4">
+          <div className="flex items-center gap-2.5 xl:w-64 xl:shrink-0">
             <span className="text-xl">⚡</span>
-            <div>
-              <p className="apna-text-main text-xs sm:text-sm font-extrabold text-white">Quick Home Actions for <span className="active-city-label">{activeCity}</span> Citizens & Businesses</p>
-              <p className="apna-text-muted text-[11px] text-slate-400">List a service, look for a job, or hire staff directly from Home</p>
+            <div className="min-w-0">
+              <p className="apna-text-main text-sm font-extrabold text-white leading-snug">Quick Home Actions for <span className="active-city-label">{activeCity}</span> Citizens & Businesses</p>
+              <p className="apna-text-muted text-xs text-slate-400">List a service, look for a job, or hire staff directly from Home</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <a href="https://mistrikhoj.in" className="flex-1 sm:flex-initial bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl text-center">🛠️ Search Mistri / Mechanic <span className="block text-[10px] font-medium">mistrikhoj.in</span></a>{' '}
-            <button onClick={openJobSeekerModal} className="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm">
+          {/* 2 per row on phones (the 5th spans the row), 3 on tablets, all 5 in one row from laptops */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 flex-1 min-w-0">
+            <a href="https://mistrikhoj.in" className="min-h-[52px] w-full rounded-xl px-3 py-2.5 text-center text-[13px] sm:text-sm font-extrabold leading-snug transition flex flex-col items-center justify-center gap-0.5 bg-rose-600 hover:bg-rose-500 text-white">
+              <span>🛠️ Search Mistri / Mechanic</span>
+              <span className="text-[11px] font-medium opacity-90">mistrikhoj.in</span>
+            </a>
+            <button onClick={openJobSeekerModal} className="min-h-[52px] w-full rounded-xl px-3 py-2.5 text-center text-[13px] sm:text-sm font-extrabold leading-snug transition flex flex-col items-center justify-center gap-0.5 bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm">
               <span>📝 Are you searching job?</span>
-            </button>{' '}
-            <button onClick={() => switchTab('jobs')} className="flex-1 sm:flex-initial bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5">
+            </button>
+            <button onClick={() => switchTab('jobs')} className="min-h-[52px] w-full rounded-xl px-3 py-2.5 text-center text-[13px] sm:text-sm font-extrabold leading-snug transition flex flex-col items-center justify-center gap-0.5 bg-sky-600 hover:bg-sky-500 text-white">
               <span>👥 I need to hire staff</span>
-            </button>{' '}
-            <button onClick={openSellFlow} className="flex-1 sm:flex-initial bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5">
+            </button>
+            <button onClick={openSellFlow} className="min-h-[52px] w-full rounded-xl px-3 py-2.5 text-center text-[13px] sm:text-sm font-extrabold leading-snug transition flex flex-col items-center justify-center gap-0.5 bg-violet-600 hover:bg-violet-500 text-white">
               <span>🛍️ Sell Used Items</span>
-            </button>{' '}
-            <button onClick={openServiceModal} className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm">
+            </button>
+            <button onClick={openServiceModal} className="min-h-[52px] w-full rounded-xl px-3 py-2.5 text-center text-[13px] sm:text-sm font-extrabold leading-snug transition flex flex-col items-center justify-center gap-0.5 col-span-2 sm:col-span-2 lg:col-span-1 bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm">
               <span>➕ List Service</span>
             </button>
           </div>
@@ -109,7 +115,7 @@ export default function HomeView({ hidden }) {
         </div>
       </div>
       {/* Advertisement Poster Spotlight Slot + Ad Pricing Strip on Home Page */}
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pb-2">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 pb-2">
         <HomeTopAds />
       </div>
       {/* Front-Page Categories Grid (27 Categories) */}

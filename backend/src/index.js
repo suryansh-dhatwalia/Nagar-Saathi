@@ -19,7 +19,12 @@ const app = createApp({ config, repo: createRepository(db), dbKind: db.kind });
 if (process.env.STATIC_DIR) {
   const dir = resolve(process.env.STATIC_DIR);
   if (!existsSync(dir)) throw new Error('STATIC_DIR does not exist: ' + dir);
-  app.use(express.static(dir, { index: 'index.html', maxAge: '1h' }));
+  // Clean addresses, as on CloudFront: /privacy serves privacy.html; /privacy.html redirects to /privacy.
+  app.use((req, res, next) => {
+    const clean = { '/privacy.html': '/privacy', '/terms.html': '/terms' }[req.path];
+    return clean ? res.redirect(301, clean) : next();
+  });
+  app.use(express.static(dir, { index: 'index.html', extensions: ['html'], maxAge: '1h' }));
   app.use((req, res) => res.sendFile(resolve(dir, 'index.html')));
 }
 

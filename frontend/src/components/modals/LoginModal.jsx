@@ -29,7 +29,11 @@ export default function LoginModal() {
           </p>
           {/* Re-mounting on every open re-renders the button and re-shows One Tap, as the original did. */}
           <GoogleButtonHost id="google-signin-box" className="space-y-2" prompt={!!openState} mountKey={openState ? openState.nonce : 0} />
-          <p className="hidden"></p>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            By continuing with Google you agree to our{' '}
+            <a href="/terms" target="_blank" rel="noopener" className="underline hover:text-emerald-400">Terms &amp; Conditions</a> and{' '}
+            <a href="/privacy" target="_blank" rel="noopener" className="underline hover:text-emerald-400">Privacy Policy</a>. We receive only your name, email and profile picture.
+          </p>
           <div id="logged-in-account-box" className={`${signedIn ? '' : 'hidden '}bg-emerald-950/60 border border-emerald-500/40 rounded-xl p-4 space-y-2`}>
             <p className="text-xs text-emerald-300 font-bold">Currently Logged In As:</p>
             <p id="logged-in-user-display" className="text-sm font-extrabold text-white">

@@ -75,7 +75,7 @@ describe('NagarSaathi API', () => {
     const { status, json } = await call('GET', '/data');
     assert.equal(status, 200);
     assert.equal(json.emergencyContacts.length, 5);
-    assert.deepEqual(json.meta, { admin: false, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false });
+    assert.deepEqual(json.meta, { admin: false, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false, googleClientId: '' });
   });
 
   test('first-time admin setup works once', async () => {
@@ -299,6 +299,23 @@ describe('NagarSaathi API', () => {
     assert.equal(seen.reviewNote, undefined);
     const own = (await call('GET', '/data', { user: alice })).json.market.find((m) => m.id === item.id);
     assert.equal(own.email, 'alice@example.com');
+  });
+
+  test("Google Client ID: the server's own ID reaches the website, else the admin setting", async () => {
+    await call('PUT', '/admin/settings/googleClientId', { admin, body: { value: 'admin-set.apps.googleusercontent.com' } });
+    const fromEnv = await startServer(testConfig({ googleClientId: 'env-set.apps.googleusercontent.com' }));
+    try {
+      assert.equal((await call('GET', '/data', { to: fromEnv.url })).json.meta.googleClientId, 'env-set.apps.googleusercontent.com');
+    } finally {
+      fromEnv.srv.close();
+    }
+    const fromAdmin = await startServer(testConfig());
+    try {
+      assert.equal((await call('GET', '/data', { to: fromAdmin.url })).json.meta.googleClientId, 'admin-set.apps.googleusercontent.com');
+    } finally {
+      fromAdmin.srv.close();
+    }
+    await call('PUT', '/admin/settings/googleClientId', { admin, body: { value: '' } });
   });
 
   test('settings: public ones visible, admin-only hidden', async () => {

@@ -55,7 +55,7 @@ function applyData(data) {
     categories,
     garmentOptions: Array.isArray(settings.garmentOptions) ? settings.garmentOptions : DEFAULT_GARMENT_OPTIONS,
     mistriContact: settings.mistriContact || {},
-    googleClientId: String(settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim(),
+    googleClientId: String((data.meta && data.meta.googleClientId) || settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim(),
     lastBackupAt: settings.lastBackupAt || null,
     adminLog: arr(data.adminLog),
     serverMeta: data.meta || s.serverMeta,
@@ -71,7 +71,7 @@ function signedInUser(meta, current) {
   if (!meta) return current;
   if (!user) return null;
   if (current && current.email === user.email) return current;
-  return { name: user.name || user.email.split('@')[0], email: user.email, verified: true, via: 'google' };
+  return { name: user.name || user.email.split('@')[0], email: user.email, picture: user.picture || '', verified: true, via: 'google' };
 }
 
 let loading = null;
