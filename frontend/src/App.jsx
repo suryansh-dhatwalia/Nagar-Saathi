@@ -47,20 +47,26 @@ const VIEWS = [
 export default function App() {
   useAppEffects();
   const activeTab = useStore((s) => s.activeTab);
+  // The admin panel is a separate workspace: none of the public website's bars, menu or footer.
+  const onAdmin = activeTab === 'admin';
 
   return (
     <>
       <Toaster />
-      <AnnouncementBar />
-      <TopBar />
-      <Header />
-      <div className="border-b border-dashed border-slate-700/80"></div>
+      {!onAdmin && (
+        <>
+          <AnnouncementBar />
+          <TopBar />
+          <Header />
+          <div className="border-b border-dashed border-slate-700/80"></div>
+        </>
+      )}
       <main className="flex-grow">
         {VIEWS.map(([name, View]) => (
           <View key={name} hidden={activeTab !== name} />
         ))}
       </main>
-      <Footer />
+      {!onAdmin && <Footer />}
       <ProfileModal />
       <JobSeekerModal />
       <ServiceModal />

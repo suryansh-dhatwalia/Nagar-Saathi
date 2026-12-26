@@ -58,7 +58,7 @@ export function MyDonorProfile({ inModal = false }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">🩸 My donor profile</p>
-          <p className="apna-text-main text-sm font-extrabold text-white truncate">{mine.name} • {mine.bloodGroup}</p>
+          <p className="apna-text-main text-sm font-extrabold text-white break-words [overflow-wrap:anywhere]">{mine.name} • {mine.bloodGroup}</p>
           <p id={ids ? 'my-donor-status' : undefined} className={`text-xs font-bold ${on ? 'text-emerald-400' : 'text-amber-300'}`}>
             {on ? '🟢 On: patients can see and call you' : '⏸️ Off: hidden from the donor list'}
           </p>
@@ -110,8 +110,8 @@ export function BloodDonorsList() {
             <div key={d.id} className="apna-card bg-darkcard border border-rose-500/30 rounded-xl p-3 flex items-center gap-3">
               <div className="shrink-0 w-12 h-12 rounded-full bg-rose-600 text-white font-extrabold flex items-center justify-center text-sm">{d.bloodGroup}</div>
               <div className="min-w-0 flex-1">
-                <p className="apna-text-main text-sm font-extrabold text-white truncate">{d.name}</p>
-                <p className="text-[11px] text-slate-400 truncate">📍 {d.address}</p>
+                <p className="apna-text-main text-sm font-extrabold text-white break-words [overflow-wrap:anywhere]">{d.name}</p>
+                <p className="text-[11px] text-slate-400 break-words [overflow-wrap:anywhere]">📍 {d.address}</p>
                 {d.lastDonationDate && <p className="text-[11px] text-slate-400 leading-snug">🩸 Last donated {formatDonationDate(d.lastDonationDate)}</p>}
               </div>
               <a href={`tel:${d.phone}`} className="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-3 rounded-xl">📞 Call</a>

@@ -15,20 +15,20 @@ export default function JobSeekerCard({ js }) {
           )}
         </div>
         <h3 className="apna-text-main font-extrabold text-white text-base leading-snug mb-1">{js.name}</h3>
-        <p className="apna-text-muted text-xs text-slate-400 mb-2.5 line-clamp-1">📍 {js.address}</p>
+        <p className="apna-text-muted text-xs text-slate-400 mb-2.5">📍 {js.address}</p>
         <div className="flex flex-wrap items-center gap-1.5 mb-3">
           {js.drivingLicence === 'Yes' ? (
             <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 dark:text-emerald-200 dark:bg-emerald-500/20 px-2 py-0.5 rounded">DL: Yes</span>
           ) : (
             <span className="text-[11px] font-semibold text-slate-700 bg-slate-200 dark:text-slate-300 dark:bg-slate-700 px-2 py-0.5 rounded">DL: No</span>
           )}
-          <span className="apna-subbox text-[11px] font-semibold text-violet-800 bg-violet-100 border border-violet-300 dark:text-violet-200 dark:bg-violet-500/20 dark:border-violet-500/40 px-2 py-0.5 rounded line-clamp-1">
+          <span className="apna-subbox text-[11px] font-semibold text-violet-800 bg-violet-100 border border-violet-300 dark:text-violet-200 dark:bg-violet-500/20 dark:border-violet-500/40 px-2 py-0.5 rounded">
             🗣️ {js.languages}
           </span>
         </div>
         {/* The clamp sits on the inner text: on the padded box it would show part of a third line. */}
         <div className="apna-subbox text-xs text-slate-300 bg-darksurface p-2.5 rounded-xl border border-darkborder leading-relaxed mb-4">
-          <p className="line-clamp-2">
+          <p className="">
             <strong>Past Job:</strong> {js.pastJobInfo}
           </p>
         </div>

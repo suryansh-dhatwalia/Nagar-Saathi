@@ -14,7 +14,7 @@ export default function ServiceCentreCard({ sc }) {
         <p className="apna-subbox text-[11px] text-slate-400 bg-darksurface px-3 py-1.5 rounded-lg border border-darkborder mb-4">🕒 {sc.hours}</p>
       </div>
       <div className="pt-3 border-t border-darkborder flex items-center justify-between gap-2">
-        <span className="apna-text-main text-xs font-extrabold text-slate-200 truncate">{sc.phone}</span>
+        <span className="apna-text-main text-xs font-extrabold text-slate-200 break-words [overflow-wrap:anywhere]">{sc.phone}</span>
         <a href={`tel:${telDigits(sc.phone)}`} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-3 rounded-xl transition shrink-0">
           📞 Call
         </a>

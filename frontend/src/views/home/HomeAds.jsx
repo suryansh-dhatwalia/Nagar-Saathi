@@ -17,8 +17,8 @@ function BookedAd({ ad }) {
       </div>
       <div className="p-3 flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="apna-text-main font-bold text-white text-xs sm:text-sm truncate">{ad.title}</p>
-          <p className="apna-text-muted text-[11px] text-slate-400 truncate">{ad.cta}</p>
+          <p className="apna-text-main font-bold text-white text-xs sm:text-sm break-words [overflow-wrap:anywhere]">{ad.title}</p>
+          <p className="apna-text-muted text-[11px] text-slate-400 break-words [overflow-wrap:anywhere]">{ad.cta}</p>
         </div>
       </div>
     </div>

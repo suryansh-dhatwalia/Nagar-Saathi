@@ -54,7 +54,7 @@ export default function ListingCard({ item }) {
         )}
         <h3 className="apna-text-main font-extrabold text-white text-base leading-snug mb-1">{item.name}</h3>
         <p className="apna-text-muted text-xs font-medium text-slate-400 mb-2">📍 {item.locality}, {item.city || activeCity}</p>
-        <p className="apna-text-sub text-xs text-slate-300 line-clamp-2 mb-4 leading-relaxed">{item.bio}</p>
+        <p className="apna-text-sub text-xs text-slate-300 mb-4 leading-relaxed">{item.bio}</p>
       </div>
       <div className="pt-3 border-t border-darkborder flex items-center gap-2">
         <button onClick={() => openListingProfile(item.id)} className="flex-1 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2.5 px-3 rounded-xl transition">

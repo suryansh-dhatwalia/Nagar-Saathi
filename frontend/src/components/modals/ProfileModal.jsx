@@ -263,8 +263,8 @@ function ProfileAdSlot({ adId }) {
         <FallbackImg src={ad.imageUrl} alt={ad.title} fallback={AD_FALLBACK} className="w-full h-32 object-cover" />
         <div className="p-3 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="apna-text-main font-bold text-white text-xs truncate">{ad.title}</p>
-            <p className="apna-text-muted text-[11px] text-slate-400 truncate">{ad.cta}</p>
+            <p className="apna-text-main font-bold text-white text-xs break-words [overflow-wrap:anywhere]">{ad.title}</p>
+            <p className="apna-text-muted text-[11px] text-slate-400 break-words [overflow-wrap:anywhere]">{ad.cta}</p>
           </div>
           <span className="text-[10px] font-extrabold bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded shrink-0">AD</span>
         </div>

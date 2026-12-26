@@ -20,8 +20,8 @@ export default function TopBar() {
 
   return (
     <div className="apna-topbar bg-[#0d1117] text-slate-300 text-xs py-1.5 px-2.5 sm:px-4 border-b border-slate-800/80">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3 whitespace-nowrap">
-        <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none">
+      <div className="max-w-7xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-3 whitespace-nowrap">
+        <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-none">
           <span className="shrink-0 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold px-2 py-1 rounded text-[11px] uppercase tracking-wider">
             📍<span className="hidden sm:inline"> Active City</span>
           </span>
@@ -30,21 +30,21 @@ export default function TopBar() {
             value={activeCity}
             onChange={(e) => switchActiveCity(e.target.value)}
             aria-label="City Switcher"
-            className="topbar-select min-w-0 w-full sm:w-auto bg-darkcard text-slate-200 font-semibold pl-2 pr-1 py-1 min-h-[32px] rounded border border-darkborder text-xs focus:outline-none"
+            className="topbar-select min-w-0 flex-1 sm:flex-none w-full sm:w-auto bg-darkcard text-slate-200 font-semibold pl-2 pr-1 py-1 min-h-[32px] rounded border border-darkborder text-[12px] sm:text-xs focus:outline-none"
           >
             {options.map((c) => (
               <option key={c.value} value={c.value}>{cityLabel(c, c.value === DEFAULT_CITY)}</option>
             ))}
           </select>
         </div>
-        <div className="flex items-center justify-end gap-2 sm:gap-3 min-w-0 sm:flex-1">
+        <div className="flex items-center justify-end gap-2 sm:gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
           <span className="text-[11px] text-slate-400 hidden md:block min-w-0 truncate">🚨 <strong id="top-bar-emergency" className="text-slate-200">{emergencyText}</strong></span>
           {/* Google sign-in: always visible, on every screen size */}
           <button
             onClick={openLoginModal}
             id="topbar-signin-btn"
             title={signedIn ? `Signed in as ${user.email}` : 'Sign in with Google'}
-            className={`shrink-0 max-w-[9.5rem] flex items-center gap-1.5 px-2.5 py-1 min-h-[32px] rounded text-xs font-bold transition ${
+            className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 min-h-[32px] rounded text-xs font-bold transition ${
               signedIn ? 'bg-darkcard hover:bg-slate-700 text-slate-200 border border-darkborder' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
             }`}
           >
@@ -53,7 +53,7 @@ export default function TopBar() {
             ) : (
               <span aria-hidden="true">👤</span>
             )}
-            <span className="truncate">{signedIn ? firstName : 'Sign in'}</span>
+            <span>{signedIn ? firstName : 'Sign in'}</span>
           </button>
           <button onClick={toggleTheme} id="theme-toggle-btn" className="shrink-0 bg-darkcard hover:bg-slate-700 text-slate-200 border border-darkborder px-2.5 py-1 min-h-[32px] rounded text-xs font-semibold transition">
             {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}

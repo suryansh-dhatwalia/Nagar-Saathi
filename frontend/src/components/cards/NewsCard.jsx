@@ -7,10 +7,10 @@ export default function NewsCard({ news }) {
           <span className="text-[11px] text-slate-400">{news.date || 'Latest'}</span>
         </div>
         <h3 className="apna-text-main font-extrabold text-white text-base leading-snug group-hover:text-emerald-400 transition-colors mb-2">{news.title}</h3>
-        <p className="apna-text-sub text-xs text-slate-400 line-clamp-2 leading-relaxed mb-4">{news.summary || 'Read full article on ' + news.source}</p>
+        <p className="apna-text-sub text-xs text-slate-400 leading-relaxed mb-4">{news.summary || 'Read full article on ' + news.source}</p>
       </div>
       <div className="pt-3 border-t border-darkborder flex items-center justify-between text-xs">
-        <span className="font-bold text-slate-300 truncate">📰 {news.source}</span>
+        <span className="font-bold text-slate-300 break-words [overflow-wrap:anywhere]">📰 {news.source}</span>
         <span className="font-bold text-emerald-400 shrink-0">Read Link ↗</span>
       </div>
     </a>

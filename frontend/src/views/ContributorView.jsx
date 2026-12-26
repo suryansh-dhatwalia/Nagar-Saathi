@@ -33,7 +33,7 @@ function Leaderboard() {
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-xs font-extrabold text-amber-400">#{idx + 1}</span>
-          <span className="apna-text-main font-extrabold text-white text-sm truncate">{c.name}</span>
+          <span className="apna-text-main font-extrabold text-white text-sm break-words [overflow-wrap:anywhere]">{c.name}</span>
         </div>
         <p className="text-xs font-bold text-cyan-400 mt-0.5">{c.handle}</p>
         <p className="text-[11px] text-slate-400 mt-0.5">📍 {c.area} • {c.approvedCount} Approved Form{c.approvedCount === 1 ? '' : 's'}</p>

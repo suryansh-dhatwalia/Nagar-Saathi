@@ -52,7 +52,7 @@ export function EmergencyCards() {
         <span className="apna-text-main text-xl sm:text-2xl font-display font-extrabold text-white mt-0.5 block">{em.number}</span>
       </div>
       <div className="mt-2 pt-2 border-t border-darkborder flex items-center justify-between gap-1 text-[10px] text-slate-400">
-        <span className="truncate">{em.dept}</span>
+        <span className="break-words [overflow-wrap:anywhere]">{em.dept}</span>
         <span className="text-emerald-400 font-bold shrink-0">📞 Call</span>
       </div>
     </a>

@@ -85,10 +85,10 @@ export default function HomeView({ hidden }) {
               📰 <span className="active-city-label">{activeCity}</span> News
             </span>
             <div className="min-w-0">
-              <p id="home-news-banner-headline" className="apna-text-main text-xs sm:text-sm font-extrabold text-white truncate">
+              <p id="home-news-banner-headline" className="apna-text-main text-xs sm:text-sm font-extrabold text-white break-words [overflow-wrap:anywhere]">
                 {bannerHeadline}
               </p>
-              <p id="home-news-banner-meta" className="apna-text-muted text-[11px] text-slate-300 truncate">
+              <p id="home-news-banner-meta" className="apna-text-muted text-[11px] text-slate-300 break-words [overflow-wrap:anywhere]">
                 {bannerMeta}
               </p>
             </div>

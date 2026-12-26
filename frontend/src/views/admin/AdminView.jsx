@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { createAdminPassword, lockAdmin, unlockAdmin } from '../../store/actions/auth';
 import { downloadFullBackup } from '../../store/actions/backup';
-import { switchAdminSubTab, switchTab } from '../../store/actions/ui';
+import { switchAdminSubTab, switchTab, toggleTheme } from '../../store/actions/ui';
+import { DEFAULT_LOGO } from '../../lib/cms';
 import { useStore } from '../../store/store';
 import { AdsPanel } from './AdsPanel';
 import { CitiesPanel, CityGuidePanel, ListsPanel, SiteContentPanel, SubCategoriesPanel } from './CmsPanels';
@@ -166,7 +167,7 @@ function LockScreen() {
       <form id="admin-login-form" onSubmit={handleUnlock} className={`${passwordSet ? '' : 'hidden '}space-y-3 text-left`}>
         <label className="block">
           <span className="block text-xs font-bold text-slate-300 mb-1">Username</span>
-          <input id="admin-username-input" autoComplete="username" autoCapitalize="none" maxLength="40" placeholder="admin" value={login.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} className={INPUT} />
+          <input id="admin-username-input" autoComplete="username" autoCapitalize="none" maxLength="40" placeholder="Username" value={login.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} className={INPUT} />
         </label>
         <label className="block">
           <span className="block text-xs font-bold text-slate-300 mb-1">Password</span>
@@ -175,7 +176,6 @@ function LockScreen() {
         <button type="submit" disabled={busy} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold py-3 rounded-xl text-sm transition">
           {busy ? 'Checking…' : 'Log in to the Admin Panel'}
         </button>
-        <p className="text-[11px] text-slate-500 text-center">The main account’s username is <strong>admin</strong> (you can leave it empty).</p>
       </form>
       <form id="admin-setup-form" onSubmit={handleSetup} className={`${passwordSet ? 'hidden ' : ''}space-y-3`}>
         <p className="text-xs font-bold text-emerald-300">First-time setup: create the Super Admin password (username: admin)</p>
@@ -205,7 +205,6 @@ function AdminTopBar({ account, sectionLabel }) {
         <p id="admin-signed-in-as" className="apna-text-sub text-xs text-slate-400">Signed in as <strong className="text-slate-200">{account.name}</strong> (@{account.username})</p>
       </div>
       <div className="flex flex-wrap gap-2 shrink-0">
-        <button onClick={() => switchTab('home')} className="apna-card bg-darkcard hover:border-emerald-500 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl border border-darkborder transition">🌐 View website</button>
         {isSuper && (
           <button onClick={downloadFullBackup} className="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">💾 Download backup</button>
         )}
@@ -335,9 +334,39 @@ function Workspace() {
 export default function AdminView({ hidden }) {
   const unlocked = useStore((s) => s.isAdminUnlocked);
   return (
-    <section id="view-admin" className={`${hidden ? 'hidden ' : ''}fade-in max-w-[90rem] mx-auto px-3.5 sm:px-6 lg:px-8 py-7`}>
-      {!unlocked && <LockScreen />}
-      {unlocked && <Workspace />}
-    </section>
+    <div id="view-admin" className={`${hidden ? 'hidden ' : ''}fade-in min-h-screen`}>
+      <AdminHeader />
+      <section className="max-w-[90rem] mx-auto px-3.5 sm:px-6 lg:px-8 py-6">
+        {!unlocked && <LockScreen />}
+        {unlocked && <Workspace />}
+      </section>
+    </div>
+  );
+}
+
+/** The admin panel's own slim header: logo + name, theme switch and a link back to the site. */
+function AdminHeader() {
+  const content = useStore((s) => s.siteContent);
+  const theme = useStore((s) => s.theme);
+  return (
+    <header id="admin-header" className="apna-surface bg-darksurface border-b border-darkborder">
+      <div className="max-w-[90rem] mx-auto px-3.5 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img src={content.logo || DEFAULT_LOGO} alt="" className="w-9 h-9 object-contain shrink-0" />
+          <div className="min-w-0">
+            <p className="apna-text-main text-sm sm:text-base font-extrabold text-white truncate">{content.siteName}</p>
+            <p className="apna-text-muted text-[11px] font-bold uppercase tracking-wider text-slate-400">Admin Panel</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button type="button" onClick={toggleTheme} id="admin-theme-toggle" className="apna-card bg-darkcard hover:bg-slate-700 text-slate-200 border border-darkborder text-xs font-bold px-3 py-2 min-h-[36px] rounded-lg transition">
+            {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+          </button>
+          <button type="button" onClick={() => switchTab('home')} id="admin-header-website" className="apna-card bg-darkcard hover:border-emerald-500 text-slate-200 border border-darkborder text-xs font-bold px-3 py-2 min-h-[36px] rounded-lg transition whitespace-nowrap">
+            🌐 <span className="hidden sm:inline">View website</span>
+          </button>
+        </div>
+      </div>
+    </header>
   );
 }

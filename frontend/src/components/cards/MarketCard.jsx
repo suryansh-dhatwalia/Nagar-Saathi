@@ -20,7 +20,7 @@ export default function MarketCard({ item }) {
       </button>
       <div className="p-3 flex-1 flex flex-col gap-1">
         {owner && <span className="text-[10px] font-extrabold text-amber-600 dark:text-amber-300 uppercase tracking-wide">★ Your item</span>}
-        <h4 className="apna-text-main text-sm font-bold text-white line-clamp-2">{item.name}</h4>
+        <h4 className="apna-text-main text-sm font-bold text-white">{item.name}</h4>
         <p className="text-base font-extrabold text-emerald-400">{formatINR(item.price)}</p>
         {badge && <div>{badge}</div>}
         {item.status === 'rejected' && item.rejectReason && <p className="text-[11px] text-rose-300">Reason: {item.rejectReason}</p>}
