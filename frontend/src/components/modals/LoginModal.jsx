@@ -1,3 +1,5 @@
+import { openDeleteAccount } from '../../store/actions/cms';
+import { MyDonorProfile } from '../../views/home/WelfareLists';
 import { logout } from '../../store/actions/auth';
 import { closeModal } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
@@ -39,9 +41,15 @@ export default function LoginModal() {
             <p id="logged-in-user-display" className="text-sm font-extrabold text-white">
               {signedIn ? `${user.name} (${user.email})` : ''}
             </p>
-            <button type="button" onClick={logout} className="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition">
-              Logout Email
-            </button>
+            <MyDonorProfile inModal />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => logout()} className="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition">
+                Logout Email
+              </button>
+              <button type="button" id="open-delete-account" onClick={openDeleteAccount} className="text-rose-300 hover:text-rose-200 underline text-xs font-bold px-1 py-1.5">
+                🗑️ Delete my profile
+              </button>
+            </div>
           </div>
         </div>
       </div>

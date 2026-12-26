@@ -1,9 +1,12 @@
+import { DEFAULT_LOGO } from '../lib/cms';
+import { openDeleteAccount } from '../store/actions/cms';
+import { openDonorFlow } from '../store/actions/people';
 import { useEffect } from 'react';
 import { trackAnalytics } from '../lib/analytics';
 import { setCredentialHandler } from '../lib/googleIdentity';
 import { autoLockAdmin, handleGoogleCredential } from '../store/actions/auth';
 import { loadData } from '../store/actions/sync';
-import { openModal, openProfileFromHash } from '../store/actions/ui';
+import { isAdminAddress, openModal, openProfileFromHash } from '../store/actions/ui';
 import { isVerifiedUser } from '../store/selectors';
 import { getState, setState, startPersistence, useStore } from '../store/store';
 
@@ -21,7 +24,7 @@ function useStartup() {
     // Guarded so React StrictMode's double effect run in development counts one page view.
     if (!startedUp) {
       startedUp = true;
-      trackAnalytics('page', 'home');
+      trackAnalytics('page', getState().activeTab);
       // Shared #listing=… links can only open once the listings have arrived.
       loadData().then(() => openProfileFromHash());
     }
@@ -78,10 +81,74 @@ function useSellAfterLogin() {
   }, [verified, wantSell]);
 }
 
+/** "Become a Donor" pressed while signed out: continue once Google sign-in succeeds. */
+function useDonorAfterLogin() {
+  const verified = useStore((s) => isVerifiedUser(s.loggedInUser));
+  const wantDonor = useStore((s) => s.donorAfterLogin);
+  useEffect(() => {
+    if (!verified || !wantDonor) return;
+    setState({ donorAfterLogin: false });
+    // After the data reload that follows sign-in, so an existing donor profile is found.
+    setTimeout(openDonorFlow, 600);
+  }, [verified, wantDonor]);
+}
+
+/** "Delete my profile" needed a fresh Google sign-in: reopen the delete box once signed in. */
+function useDeleteAfterLogin() {
+  const verified = useStore((s) => isVerifiedUser(s.loggedInUser));
+  const wantDelete = useStore((s) => s.deleteAfterLogin);
+  useEffect(() => {
+    if (!verified || !wantDelete) return;
+    setState({ deleteAfterLogin: false });
+    setTimeout(openDeleteAccount, 400);
+  }, [verified, wantDelete]);
+}
+
+/** Browser tab title, description and icon follow the CMS (Admin → Website Content). */
+function useSiteHead() {
+  const content = useStore((s) => s.siteContent);
+  useEffect(() => {
+    if (content.seoTitle) document.title = content.seoTitle;
+    const description = document.querySelector('meta[name="description"]');
+    if (description && content.seoDescription) description.setAttribute('content', content.seoDescription);
+    let icon = document.querySelector('link[rel="icon"]');
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.appendChild(icon);
+    }
+    icon.href = content.logo || DEFAULT_LOGO;
+  }, [content.seoTitle, content.seoDescription, content.logo]);
+}
+
+/** Back/Forward between /admin and the website switches the page to match the address. */
+function useAdminAddress() {
+  const onAdmin = useStore((s) => s.activeTab === 'admin');
+  // Search engines are told not to list the admin login page.
+  useEffect(() => {
+    const robots = document.querySelector('meta[name="robots"]');
+    if (robots) robots.setAttribute('content', onAdmin ? 'noindex, nofollow' : 'index, follow');
+  }, [onAdmin]);
+  useEffect(() => {
+    const onPop = () => {
+      const wantAdmin = isAdminAddress();
+      const { activeTab } = getState();
+      if (wantAdmin && activeTab !== 'admin') setState({ activeTab: 'admin' });
+      else if (!wantAdmin && activeTab === 'admin') setState({ activeTab: 'home' });
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+}
+
 export default function useAppEffects() {
+  useAdminAddress();
   useStartup();
   useThemeClass();
   useClockTick();
   useAdminIdleLock();
   useSellAfterLogin();
+  useDonorAfterLogin();
+  useDeleteAfterLogin();
+  useSiteHead();
 }

@@ -41,7 +41,7 @@ export function saveServiceCentre(editId, form) {
   const s = getState();
   const payload = {
     id: editId || makeId('sc'),
-    city: s.activeCity,
+    city: form.city || s.activeCity,
     name: form.name.trim(),
     brand: form.brand.trim(),
     category: form.category,
@@ -66,22 +66,50 @@ export function deleteServiceCentre(id) {
 
 // ---------- News ----------
 
-export function addNews(form) {
+/**
+ * Adds or edits a news post. `form.published === false` saves a draft, which only admins see;
+ * publishing later makes it public. Super Admins and News Admins can use this.
+ */
+export function saveNews(editId, form) {
   const s = getState();
+  const old = editId ? s.newsItems.find((n) => n.id === editId) : null;
+  const url = sanitizeUrl(form.url);
+  if (form.title.trim().length < 3) {
+    showToast('Enter the headline.', 'error');
+    return false;
+  }
+  if (form.url.trim() && !url) {
+    showToast('The news link must start with http:// or https://', 'error');
+    return false;
+  }
   const item = {
-    id: makeId('news'),
-    city: s.activeCity,
+    ...(old || {}),
+    id: old ? old.id : makeId('news'),
+    city: form.city || s.activeCity,
     title: form.title.trim(),
     source: form.source.trim(),
     tag: form.tag,
-    url: form.url.trim(),
+    url,
     summary: form.summary.trim(),
-    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+    published: form.published !== false,
+    date: old && old.date ? old.date : new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
   };
-  setState({ newsItems: [item, ...s.newsItems] });
+  setState({ newsItems: old ? s.newsItems.map((n) => (n.id === item.id ? item : n)) : [item, ...s.newsItems] });
   adminSave('newsItems', item);
-  showToast('City News link published!', 'success');
-  logAdmin('Added news link', item.title);
+  showToast(item.published ? (old ? 'News updated.' : 'News published!') : 'Saved as a draft (not public yet).', 'success');
+  logAdmin(old ? 'Edited news' : item.published ? 'Published news' : 'Saved news draft', item.title);
+  return true;
+}
+
+export function setNewsPublished(id, published) {
+  const s = getState();
+  const old = s.newsItems.find((n) => n.id === id);
+  if (!old) return;
+  const item = { ...old, published };
+  setState({ newsItems: s.newsItems.map((n) => (n.id === id ? item : n)) });
+  adminSave('newsItems', item);
+  showToast(published ? 'News published.' : 'News moved back to drafts (hidden from the public).', 'success');
+  logAdmin(published ? 'Published news' : 'Unpublished news', item.title);
 }
 
 export function deleteNews(id) {
@@ -274,30 +302,8 @@ export function toggleFeature(name) {
   showToast(FEATURE_NAMES[name] + (settings[name] ? ' enabled.' : ' disabled.'), 'success');
 }
 
-// ---------- Readymade-garment checkboxes & Mistrikhoj contact ----------
-
-function setGarmentOptions(next) {
-  setState({ garmentOptions: next });
-  adminSetting('garmentOptions', next);
-}
-
-export function addGarmentOption(value) {
-  const v = value.trim();
-  const options = getState().garmentOptions;
-  if (!v || options.some((x) => x.toLowerCase() === v.toLowerCase())) {
-    showToast('Enter a new, unique name.', 'error');
-    return false;
-  }
-  setGarmentOptions([...options, v]);
-  logAdmin('Added garment option', v);
-  return true;
-}
-
-export function removeGarmentOption(index) {
-  const removed = getState().garmentOptions[index];
-  setGarmentOptions(getState().garmentOptions.filter((_, i) => i !== index));
-  logAdmin('Removed garment option', removed || '');
-}
+// ---------- Mistrikhoj contact ----------
+// (Garment item types are now sub-categories: see actions/cms.js → saveSubCategories.)
 
 export function saveMistriContact(phone, email) {
   const value = { phone: phone.trim(), email: email.trim() };

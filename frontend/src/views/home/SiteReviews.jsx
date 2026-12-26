@@ -24,7 +24,7 @@ function ReviewForm({ user, mine }) {
   return (
     <>
       <p className="text-xs text-emerald-400 font-semibold mb-2">
-        ✔ Verified: {user.name} ({maskEmail(user.email)}) <button onClick={logout} className="ml-2 text-rose-400 underline">Not you?</button>
+        ✔ Verified: {user.name} ({maskEmail(user.email)}) <button onClick={() => logout()} className="ml-2 text-rose-400 underline">Not you?</button>
       </p>
       <div id="sr-stars" className="flex gap-1 mb-2">
         {[1, 2, 3, 4, 5].map((n) => (

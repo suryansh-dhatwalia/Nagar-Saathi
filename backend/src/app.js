@@ -5,15 +5,17 @@ import { adminRoutes } from './routes/admin.js';
 import { publicRoutes } from './routes/public.js';
 import { userRoutes } from './routes/user.js';
 import { createSessions } from './sessions.js';
+import { createBackupStore } from './autoBackup.js';
 
 /**
  * Builds the Express app. Dependencies are passed in so tests can use an in-memory
  * database and a fake Google verifier.
  */
-export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = verifyGoogleIdToken }) {
+export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = verifyGoogleIdToken, backups: providedBackups }) {
   const app = express();
   const tokens = createTokens(config.jwtSecret);
   const sessions = createSessions(repo, config);
+  const backups = providedBackups || createBackupStore({ repo, config });
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -34,7 +36,7 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Credentials': 'true',
         'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token, X-NS-Client',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Max-Age': '600',
         Vary: 'Origin',
       });
@@ -49,16 +51,20 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
 
   async function viewerOf(req) {
     if (req.viewer) return req.viewer;
-    const viewer = { admin: false, adminId: null, email: '', name: '', picture: '' };
+    const viewer = { admin: false, adminId: null, role: '', username: '', adminName: '', email: '', name: '', picture: '' };
     const adminToken = req.get('x-admin-token');
     if (adminToken) {
       const claims = await tokens.verifyAdmin(adminToken);
       if (claims) {
-        const { rows } = await repo.query('SELECT id, token_version FROM admin_users WHERE id = $1', [Number(claims.sub)]);
-        // A password change bumps token_version, which ends every older admin session.
-        if (rows[0] && rows[0].token_version === claims.tv) {
+        const { rows } = await repo.query('SELECT id, username, display_name, role, active, token_version FROM admin_users WHERE id = $1', [Number(claims.sub)]);
+        // A password or role change bumps token_version, which ends every older session of
+        // that account; a disabled account is refused at once.
+        if (rows[0] && rows[0].active && rows[0].token_version === claims.tv) {
           viewer.admin = true;
           viewer.adminId = rows[0].id;
+          viewer.role = rows[0].role;
+          viewer.username = rows[0].username;
+          viewer.adminName = rows[0].display_name || rows[0].username;
         }
       }
     }
@@ -67,6 +73,7 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
       viewer.email = user.email;
       viewer.name = user.name || '';
       viewer.picture = user.picture || '';
+      viewer.signedInAt = new Date(user.created_at).getTime();
     }
     req.viewer = viewer;
     return viewer;
@@ -75,6 +82,13 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
   const requireAdmin = async (req, res, next) => {
     if ((await viewerOf(req)).admin) return next();
     res.status(401).json({ error: 'Admin login required.', code: 'admin_auth' });
+  };
+  /** Super Admin only (users, settings, backups, analytics, approvals, ...). */
+  const requireSuper = async (req, res, next) => {
+    const viewer = await viewerOf(req);
+    if (!viewer.admin) return res.status(401).json({ error: 'Admin login required.', code: 'admin_auth' });
+    if (viewer.role !== 'super') return res.status(403).json({ error: 'Only a Super Admin can do this.', code: 'forbidden' });
+    next();
   };
   const requireUser = async (req, res, next) => {
     // The session is a cookie, so changes must also carry the website's own header: other
@@ -103,7 +117,7 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
     return clientIdCache.value;
   }
 
-  const ctx = { config, repo, tokens, sessions, verifyGoogle, googleClientId, viewerOf, requireAdmin, requireUser, limit, dbKind };
+  const ctx = { config, repo, tokens, sessions, verifyGoogle, googleClientId, viewerOf, requireAdmin, requireSuper, requireUser, limit, dbKind, backups };
 
   const api = express.Router();
   api.get('/health', (req, res) => res.json({ ok: true, database: dbKind, time: new Date().toISOString() }));
@@ -112,12 +126,13 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
   adminRoutes(api, ctx);
   api.use((req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use('/api', api);
+  app.locals.backups = backups;
 
   // ---------- Errors ----------
 
   // eslint-disable-next-line no-unused-vars
   app.use((error, req, res, _next) => {
-    if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof HttpError) return res.status(error.status).json(error.code ? { error: error.message, code: error.code } : { error: error.message });
     if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Upload is too large.' });
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' });
     if (error.code === '23505') return res.status(409).json({ error: 'This record already exists.' });

@@ -4,7 +4,8 @@ import { getState, setState } from '../store';
 import { describeId, logAdmin } from './activityLog';
 import { adminRemove, adminSave, handleRemoteError, remote, submitOnce } from './sync';
 import { showToast } from './toast';
-import { closeModal, openLoginModal } from './ui';
+import { isVerifiedUser } from '../selectors';
+import { closeModal, openLoginModal, openWelfareModal } from './ui';
 
 // ---------- Job seekers ----------
 
@@ -92,12 +93,20 @@ async function sendWelfareForm(type, form) {
     approved: type === 'donate_blood',
     address: form.address.trim(),
     notes: form.notes.trim(),
+    lastDonationDate: type === 'donate_blood' ? form.lastDonationDate || '' : '',
     date: todayDisplayDate(),
   };
   try {
     const saved = await api.post('/welfare', record);
     setState({ welfareSubmissions: [saved, ...getState().welfareSubmissions] });
   } catch (error) {
+    if (error && error.code === 'login_required') {
+      setState({ donorAfterLogin: true });
+      closeModal('welfare');
+      showToast(error.message, 'info');
+      openLoginModal();
+      return false;
+    }
     handleRemoteError(error);
     return false;
   }
@@ -228,4 +237,55 @@ async function sendAdInquiry(form, slotLabel) {
   closeModal('advertise');
   showToast('Advertisement inquiry sent to Admin!', 'success');
   return true;
+}
+
+// ---------- Blood donor: my own profile ----------
+
+/** The signed-in user's own donor profile, if they registered as a donor. */
+export const findMyDonorProfile = (welfare, user) =>
+  (isVerifiedUser(user) && welfare.find((w) => w.type === 'donate_blood' && w.ownerEmail === user.email)) || null;
+
+function showMyDonorProfile() {
+  closeModal('login');
+  setTimeout(() => {
+    const el = document.getElementById('my-donor-profile');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 150);
+}
+
+/**
+ * "Become a Donor": donors sign in with Google first, so that only they can later turn their
+ * profile off or update their last donation date. A registered donor is taken to their profile.
+ */
+export function openDonorFlow() {
+  const s = getState();
+  if (!isVerifiedUser(s.loggedInUser)) {
+    setState({ donorAfterLogin: true });
+    showToast('Please sign in with Google to register as a blood donor. Only you will be able to change or turn off your profile.', 'info');
+    openLoginModal();
+    return;
+  }
+  if (findMyDonorProfile(s.welfareSubmissions, s.loggedInUser)) {
+    showToast('You are already registered as a donor. You can manage your profile here.', 'info');
+    showMyDonorProfile();
+    return;
+  }
+  openWelfareModal('donate_blood');
+}
+
+/** The donor turns their profile off/on or changes their last donation date. */
+export async function updateMyDonorProfile(id, changes) {
+  try {
+    const saved = await api.patch(`/welfare/${encodeURIComponent(id)}/donor`, changes);
+    setState({ welfareSubmissions: getState().welfareSubmissions.map((w) => (w.id === id ? saved : w)) });
+    if ('active' in changes) {
+      showToast(saved.active ? 'Your donor profile is visible to patients again.' : 'Your donor profile is turned off. Patients will not see it until you turn it on.', 'success');
+    } else {
+      showToast(saved.lastDonationDate ? 'Last donation date saved.' : 'Last donation date removed.', 'success');
+    }
+    return true;
+  } catch (error) {
+    handleRemoteError(error);
+    return false;
+  }
 }

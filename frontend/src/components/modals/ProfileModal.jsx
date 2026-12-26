@@ -29,7 +29,7 @@ function ListingHeader({ item }) {
     <>
       <div className="flex flex-wrap items-center gap-2 mb-2 pr-8">
         <span className="bg-white/15 text-white text-xs font-bold px-3 py-0.5 rounded-full">{item.category}</span>
-        {key === CAT.DOCTORS && item.subCategory && <span className="bg-rose-500 text-white text-xs font-extrabold px-3 py-0.5 rounded-full">{item.subCategory} Specialist</span>}
+        {item.subCategory && <span className={`${key === CAT.DOCTORS ? 'bg-rose-500' : 'bg-violet-600'} text-white text-xs font-extrabold px-3 py-0.5 rounded-full`}>{item.subCategory}{key === CAT.DOCTORS ? ' Specialist' : ''}</span>}
         {key === CAT.SCHOOLS && item.schoolClasses && (
           <span className="bg-sky-500 text-slate-950 text-xs font-extrabold px-3 py-0.5 rounded-full">{item.schoolClasses} • Playhouse: {item.playhouseAvailable || 'N/A'}</span>
         )}

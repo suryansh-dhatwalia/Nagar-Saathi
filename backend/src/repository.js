@@ -1,4 +1,5 @@
 import { ADMIN_SETTINGS, COLLECTIONS, COLLECTION_NAMES, PUBLIC_SETTINGS, cleanRecord, createdAtOf, publicReview, publicView } from './collections.js';
+import { isSuper, readsFullCollection } from './permissions.js';
 
 const quote = (name) => `"${name}"`;
 const MAX_LOG_ROWS = 1000;
@@ -79,14 +80,19 @@ export function createRepository(db) {
 
   // ---------- Activity log ----------
 
-  async function log(action, detail = '', q = query) {
-    await q('INSERT INTO admin_log (action, detail) VALUES ($1, $2)', [String(action).slice(0, 80), String(detail || '').slice(0, 240)]);
+  /** `actor` is the admin account's username ('' for public forms and the system). */
+  async function log(action, detail = '', actor = '', q = query) {
+    await q('INSERT INTO admin_log (action, detail, actor) VALUES ($1, $2, $3)', [
+      String(action).slice(0, 80),
+      String(detail || '').slice(0, 240),
+      String(actor || '').slice(0, 80),
+    ]);
   }
 
   async function readLog(limit = MAX_LOG_ROWS, q = query) {
-    const { rows } = await q('SELECT at, action, detail FROM admin_log ORDER BY at DESC, id DESC LIMIT $1', [limit]);
-    // Same shape as the website's original log entries: { t, a, d }.
-    return rows.map((r) => ({ t: new Date(r.at).toISOString(), a: r.action, d: r.detail }));
+    const { rows } = await q('SELECT at, action, detail, actor FROM admin_log ORDER BY at DESC, id DESC LIMIT $1', [limit]);
+    // Same shape as the website's original log entries: { t, a, d }, plus u (who).
+    return rows.map((r) => ({ t: new Date(r.at).toISOString(), a: r.action, d: r.detail, u: r.actor || '' }));
   }
 
   // ---------- Analytics ----------
@@ -110,13 +116,15 @@ export function createRepository(db) {
 
   /**
    * The website's whole data set for one viewer.
-   * viewer = { admin: boolean, email: string } (email of the signed-in Google user, or '').
+   * viewer = { admin, role, email } (email of the signed-in Google user, or ''). A Super Admin
+   * gets everything; a News Admin gets the news collections in full and the rest as the public.
    */
   async function snapshot(viewer) {
     const out = {};
+    const superAdmin = isSuper(viewer);
     for (const name of COLLECTION_NAMES) {
       const c = COLLECTIONS[name];
-      if (viewer.admin) {
+      if (superAdmin || readsFullCollection(viewer, name)) {
         out[name] = await list(name);
         continue;
       }
@@ -135,11 +143,11 @@ export function createRepository(db) {
     const reviews = await reviewsByListing();
     out.listings = out.listings.map((l) => ({
       ...l,
-      reviews: (reviews.get(l.id) || []).map((r) => (viewer.admin ? r : publicReview(r, viewer))),
+      reviews: (reviews.get(l.id) || []).map((r) => (superAdmin ? r : publicReview(r, viewer))),
     }));
 
-    out.settings = await getSettings(viewer.admin ? ADMIN_SETTINGS : PUBLIC_SETTINGS);
-    if (viewer.admin) out.adminLog = await readLog();
+    out.settings = await getSettings(superAdmin ? ADMIN_SETTINGS : PUBLIC_SETTINGS);
+    if (superAdmin) out.adminLog = await readLog();
     return out;
   }
 

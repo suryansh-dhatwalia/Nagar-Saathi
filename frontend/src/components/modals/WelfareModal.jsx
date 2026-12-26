@@ -1,3 +1,4 @@
+import { DEFAULT_CITY } from '../../lib/city';
 import { useState } from 'react';
 import { submitWelfareForm } from '../../store/actions/people';
 import { closeModal } from '../../store/actions/ui';
@@ -10,10 +11,10 @@ const LOOKS = {
     header: 'bg-rose-600 p-5 text-white flex items-center justify-between gap-3',
     badge: 'Blood Donor Registry',
     title: 'Donate Blood — Registration Form',
-    extraLabel: 'Donor Age & Last Donation Date *',
+    extraLabel: 'Donor Age *',
     button: 'w-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold py-3 rounded-xl text-sm transition',
     submit: 'Register as Blood Donor',
-    consent: 'I agree that my name, blood group, locality and phone number are shown publicly on the NagarSaathi homepage so patients can contact me.',
+    consent: 'I agree that my name, blood group, locality, phone number and last donation date are shown publicly on the NagarSaathi homepage so patients can contact me. I can turn my profile off at any time.',
   },
   need_blood: {
     header: 'bg-amber-500 p-5 text-slate-950 flex items-center justify-between gap-3',
@@ -40,6 +41,7 @@ const lookFor = (type) => LOOKS[type] || LOOKS.need_help;
 export default function WelfareModal() {
   const openState = useStore((s) => s.modals.welfare);
   const activeCity = useStore((s) => s.activeCity);
+  const user = useStore((s) => s.loggedInUser);
   const open = !!openState;
 
   // Type, consent and the extra-field label are set on open (consent always starts unticked).
@@ -70,6 +72,7 @@ export default function WelfareModal() {
       consent,
       address: el['wf-address'].value,
       notes: el['wf-notes'].value,
+      lastDonationDate: el['wf-last-donation'] ? el['wf-last-donation'].value : '',
     });
     if (ok) {
       form.reset();
@@ -133,8 +136,17 @@ export default function WelfareModal() {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Locality / Address in <span className="active-city-label">{activeCity}</span> *</label>{' '}
-            <input type="text" id="wf-address" required placeholder="e.g. Thana Chariali, Tinsukia" className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <input type="text" id="wf-address" required placeholder={activeCity === DEFAULT_CITY ? 'e.g. Thana Chariali, Tinsukia' : `e.g. Main Road, ${activeCity}`} className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500" />
           </div>
+          {type === 'donate_blood' && (
+            <div>
+              <label htmlFor="wf-last-donation" className="block text-xs font-bold text-slate-300 mb-1">Last Blood Donation Date (leave empty if never)</label>{' '}
+              <input type="date" id="wf-last-donation" max={new Date().toLocaleDateString('en-CA')} className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-rose-500" />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Signed in as <strong>{user ? user.email : ''}</strong>. Only you can turn this profile off or update the date later, from “My donor profile”.
+              </p>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Additional Details / Message</label>{' '}
             <textarea id="wf-notes" rows="2" placeholder="Any urgency, units needed, or how you would like to help..." className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>

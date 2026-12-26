@@ -1,7 +1,7 @@
-import { DEFAULT_GARMENT_OPTIONS } from '../constants/categories';
 import { DEFAULT_AD_PRICING, DEFAULT_CITY, FEATURE_DEFAULTS } from '../constants/content';
 import { KEYS } from '../constants/storageKeys';
 import { buildCategories } from '../lib/categories';
+import { cmsFromSettings } from '../lib/cms';
 import { DEFAULT_GOOGLE_CLIENT_ID } from '../lib/config';
 import { todayStr } from '../lib/dates';
 import { readJSONOr, readString } from '../lib/storage';
@@ -55,7 +55,7 @@ export const emptyAdForm = () => ({
   fileInputKey: 0,
 });
 
-export const DIRECTORY_FILTERS_RESET = { search: '', category: 'ALL', doctorSub: 'ALL', locality: 'ALL' };
+export const DIRECTORY_FILTERS_RESET = { search: '', category: 'ALL', subCat: 'ALL', locality: 'ALL' };
 
 export function createInitialState() {
   return {
@@ -66,10 +66,12 @@ export function createInitialState() {
     categoryOverrides: {},
     categories: buildCategories({}),
     settings: { ...FEATURE_DEFAULTS },
-    garmentOptions: DEFAULT_GARMENT_OPTIONS,
     mistriContact: {},
     googleClientId: DEFAULT_GOOGLE_CLIENT_ID,
     lastBackupAt: null,
+    lastAutoBackupAt: null,
+    ...cmsFromSettings({}),
+    adminAccount: null, // { username, name, role, roleName, permissions } while an admin is signed in
 
     // Server sync status.
     dataStatus: 'loading', // 'loading' | 'ready' | 'error'
@@ -78,8 +80,8 @@ export function createInitialState() {
 
     // Session / UI state (never persisted).
     theme: 'light',
-    activeTab: 'home',
-    adminSubTab: 'approvals',
+    activeTab: typeof window !== 'undefined' && /^\/admin\/?$/.test(window.location.pathname) ? 'admin' : 'home',
+    adminSubTab: 'dashboard',
     cityGuideFilter: 'all',
     newsFilter: 'ALL',
     bloodFilter: 'ALL',
@@ -89,6 +91,8 @@ export function createInitialState() {
     directoryShuffle: 0,
     isAdminUnlocked: false,
     sellAfterLogin: false,
+    donorAfterLogin: false, // "Become a Donor" pressed while signed out
+    deleteAfterLogin: false, // "Delete my profile" needs a fresh Google sign-in first
     adForm: emptyAdForm(),
     // Every modal is `null` when closed. Open values carry a `nonce` that changes on each open,
     // so always-mounted modals can re-run their "on open" logic.
@@ -107,6 +111,7 @@ export function createInitialState() {
       adDuration: null, // ad id
       contributorRequired: null, // { nonce }
       thankYou: null, // { name, handle }
+      deleteAccount: null, // { nonce }
     },
     toasts: [],
   };

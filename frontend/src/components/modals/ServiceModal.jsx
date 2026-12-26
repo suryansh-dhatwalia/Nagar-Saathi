@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CAT, PROVIDER_CONFIG } from '../../constants/categories';
 import { categoryKey } from '../../lib/categories';
+import { subCategoriesOf, subCategoryLabel } from '../../lib/cms';
 import { compressImageToJpeg } from '../../lib/files';
 import { submitServiceListing } from '../../store/actions/listings';
 import { showToast } from '../../store/actions/toast';
@@ -15,7 +16,6 @@ const SKY_SELECT = 'apna-input w-full px-3.5 py-2.5 bg-darkcard border border-sk
 const AMBER_INPUT = 'apna-input w-full px-3.5 py-2.5 bg-darkcard border border-amber-500/40 rounded-xl text-sm text-white';
 const FUCHSIA_INPUT = 'apna-input w-full px-3.5 py-2.5 bg-darkcard border border-fuchsia-500/40 rounded-xl text-sm text-white focus:outline-none focus:border-fuchsia-400';
 
-const DOCTOR_SPECIALIZATIONS = ['ENT', 'Cardio', 'Oncologist', 'Gynaecologist', 'Skin', 'Hair', 'Eye', 'Dentist', 'Orthopedic', 'Veterinary'];
 const SCHOOL_CLASSES = [
   'Playhouse / Nursery to KG',
   'Nursery to Class 5 (Primary)',
@@ -34,8 +34,7 @@ const CAMERA_SERVICES = [
 const EMPTY_FIELDS = {
   name: '',
   category: '',
-  garmentItems: [],
-  doctorSub: '',
+  subCat: '',
   schoolClasses: '',
   playhouse: '',
   schoolEstablished: '',
@@ -62,14 +61,13 @@ const EMPTY_FIELDS = {
 
 /**
  * Mirrors the original handleCategorySpecificFields(): clears the values of every field that
- * does not belong to `key`. The provider dropdown and garment checkboxes are always rebuilt (cleared).
+ * does not belong to `key`. The provider and sub-category dropdowns are always rebuilt (cleared).
  */
 function applyCategoryRules(fields, key) {
-  const next = { ...fields, provider: '', garmentItems: [] };
+  const next = { ...fields, provider: '', subCat: '' };
   if (key !== CAT.SCHOOLS) Object.assign(next, { schoolEstablished: '', schoolClasses: '', playhouse: '' });
   if (key !== CAT.TEMPLES) Object.assign(next, { templeOpen: '', templeClose: '', templeDayClosed: '', templeBreakStart: '', templeBreakEnd: '' });
   if (key === CAT.TEMPLES || key === CAT.SCHOOLS || key === CAT.CINEMA) next.bio = '';
-  if (key !== CAT.DOCTORS) next.doctorSub = '';
   if (key !== CAT.CAMERAMAN) Object.assign(next, { cameraWorkType: '', cameraServices: [] });
   if (key !== CAT.CAR_DRIVERS) next.driverDayAmount = '';
   if (key !== CAT.ASTROLOGER) next.astrologerVisit = '';
@@ -78,11 +76,11 @@ function applyCategoryRules(fields, key) {
   return next;
 }
 
-function labelsFor(key) {
+function labelsFor(key, city) {
   if (key === CAT.SCHOOLS) return { name: 'Name of School *', locality: 'School Address *' };
   if (key === CAT.TEMPLES) return { name: 'Name of Temple *', locality: 'Temple Address / Locality *' };
   if (key === CAT.PANDIT) return { name: 'Pandit / Hindu Priest Name *', locality: 'Address / Locality *' };
-  return { name: 'Full Name / Business Name *', locality: 'Address / Locality in Tinsukia *' };
+  return { name: 'Full Name / Business Name *', locality: `Address / Locality in ${city} *` };
 }
 
 const toggleIn = (list, value, on) => (on ? [...list, value] : list.filter((v) => v !== value));
@@ -158,8 +156,9 @@ function PhotoPicker({ photos, setPhotos }) {
 export default function ServiceModal() {
   const openState = useStore((s) => s.modals.serviceForm);
   const categories = useStore((s) => s.categories);
-  const garmentOptions = useStore((s) => s.garmentOptions);
+  const subCategories = useStore((s) => s.subCategories);
   const currentHandle = useStore((s) => s.currentContributorHandle);
+  const activeCity = useStore((s) => s.activeCity);
   const open = !!openState;
 
   const [fields, setFields] = useState(EMPTY_FIELDS);
@@ -199,11 +198,13 @@ export default function ServiceModal() {
   };
 
   const is = (k) => key === k;
+  const subOptions = subCategoriesOf(subCategories, key);
+  const isDoctor = is(CAT.DOCTORS);
   const isTemple = is(CAT.TEMPLES);
   const isCinema = is(CAT.CINEMA);
   const noBio = isTemple || is(CAT.SCHOOLS) || isCinema;
   const provider = PROVIDER_CONFIG[key];
-  const labels = labelsFor(key);
+  const labels = labelsFor(key, activeCity);
 
   return (
     <div id="service-modal" className={`${open ? '' : 'hidden '}fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto`}>
@@ -238,36 +239,20 @@ export default function ServiceModal() {
               </select>
             </div>
           </div>
-          <div id="reg-garment-wrapper" className={`${is(CAT.GARMENTS) ? '' : 'hidden '}bg-darkcard border border-darkborder rounded-xl p-3.5`}>
-            <p className="text-xs font-extrabold text-emerald-300 mb-2">👕 What do you sell?</p>
-            <div id="reg-garment-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {is(CAT.GARMENTS) &&
-                garmentOptions.map((option) => (
-                  <label key={option} className="flex items-center gap-2 text-xs text-slate-200 apna-text-main">
-                    <input
-                      type="checkbox"
-                      value={option}
-                      checked={fields.garmentItems.includes(option)}
-                      onChange={(e) => setFields((prev) => ({ ...prev, garmentItems: toggleIn(prev.garmentItems, option, e.target.checked) }))}
-                    />{' '}
-                    {option}
-                  </label>
-                ))}
-            </div>
-          </div>
-          {/* Conditional Doctor Sub-Category / Specialization Dropdown */}
-          <div id="reg-doctor-sub-wrapper" className={`${is(CAT.DOCTORS) ? '' : 'hidden '}bg-rose-950/50 border border-rose-500/40 rounded-xl p-3.5`}>
-            <label className="block text-xs font-extrabold text-rose-300 mb-1">🩺 Doctor Sub-Category / Specialization *</label>{' '}
+          {/* Sub-category dropdown: shown (and required) for every category that has sub-categories,
+              e.g. Doctors → specialization, Readymade Garments → item type (Admin → Categories). */}
+          <div id="reg-subcat-wrapper" className={`${subOptions.length ? '' : 'hidden '}${isDoctor ? 'bg-rose-950/50 border-rose-500/40' : 'bg-violet-950/40 border-violet-500/40'} border rounded-xl p-3.5`}>
+            <label htmlFor="reg-subcat" className={`block text-xs font-extrabold mb-1 ${isDoctor ? 'text-rose-300' : 'text-violet-300'}`}>{subCategoryLabel(key)} *</label>{' '}
             <select
-              id="reg-doctor-sub"
-              required={is(CAT.DOCTORS)}
-              value={fields.doctorSub}
-              onChange={set('doctorSub')}
-              className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-rose-500/40 rounded-xl text-sm font-semibold text-white focus:outline-none focus:border-rose-400"
+              id="reg-subcat"
+              required={subOptions.length > 0}
+              value={fields.subCat}
+              onChange={set('subCat')}
+              className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm font-semibold text-white focus:outline-none focus:border-emerald-400"
             >
-              <option value="">-- Select Doctor Specialization --</option>
-              {DOCTOR_SPECIALIZATIONS.map((s) => (
-                <option key={s} value={s}>{s}</option>
+              <option value="">{isDoctor ? '-- Select Doctor Specialization --' : '-- Select Sub-Category / Item Type --'}</option>
+              {subOptions.map((option) => (
+                <option key={option} value={option}>{option}</option>
               ))}
             </select>
           </div>

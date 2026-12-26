@@ -1,12 +1,9 @@
 import { useState } from 'react';
-import { CAT } from '../../constants/categories';
-import { CENTRE_CATEGORIES, NEWS_TAGS } from '../../constants/content';
-import { addNews, deleteEmergencyContact, deleteNews, deleteServiceCentre, saveEmergencyContact, saveServiceCentre } from '../../store/actions/adminContent';
+import { deleteEmergencyContact, deleteNews, deleteServiceCentre, saveEmergencyContact, saveNews, saveServiceCentre, setNewsPublished } from '../../store/actions/adminContent';
 import { createBannerFromInquiry } from '../../store/actions/ads';
 import { deleteListing } from '../../store/actions/listings';
 import { deleteJobSeeker } from '../../store/actions/people';
 import { openJobSeekerProfile, openListingProfile, openModal } from '../../store/actions/ui';
-import { useCatKey } from '../../store/selectors';
 import { useStore } from '../../store/store';
 
 const EMPTY = 'col-span-full bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400';
@@ -98,12 +95,19 @@ export function EmergencyPanel({ hidden }) {
 
 // ---------- Authorised service centres ----------
 
-const EMPTY_CENTRE = { name: '', brand: '', category: CENTRE_CATEGORIES[0], address: '', phone: '', hours: '' };
+const EMPTY_CENTRE = { name: '', brand: '', category: '', address: '', phone: '', hours: '', city: '' };
 
 export function CentresPanel({ hidden }) {
   const centres = useStore((s) => s.serviceCentres);
+  const centreCategories = useStore((s) => s.lists.centreCategories);
+  const cities = useStore((s) => s.cities);
+  const activeCity = useStore((s) => s.activeCity);
   const [editId, setEditId] = useState('');
   const [form, setForm] = useState(EMPTY_CENTRE);
+  // A category or city that is no longer in the list stays as it was when editing.
+  const categoryOptions = form.category && !centreCategories.includes(form.category) ? [form.category, ...centreCategories] : centreCategories;
+  const category = form.category || centreCategories[0] || '';
+  const city = form.city || activeCity;
   const field = (name) => ({ value: form[name], onChange: (e) => setForm({ ...form, [name]: e.target.value }) });
   const reset = () => {
     setEditId('');
@@ -111,11 +115,11 @@ export function CentresPanel({ hidden }) {
   };
   const edit = (sc) => {
     setEditId(sc.id);
-    setForm({ name: sc.name, brand: sc.brand, category: sc.category, address: sc.address, phone: sc.phone, hours: sc.hours });
+    setForm({ name: sc.name, brand: sc.brand, category: sc.category, address: sc.address, phone: sc.phone, hours: sc.hours, city: sc.city || 'Tinsukia' });
   };
   const handleSubmit = (event) => {
     event.preventDefault();
-    saveServiceCentre(editId, form);
+    saveServiceCentre(editId, { ...form, category, city });
     reset();
   };
 
@@ -123,9 +127,17 @@ export function CentresPanel({ hidden }) {
     <div id="admin-panel-centres" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 lg:grid-cols-3 gap-6`}>
       <div className="apna-surface bg-darksurface rounded-2xl border border-darkborder p-5 h-fit">
         <h3 id="centre-form-title" className="apna-text-main text-base font-extrabold text-white mb-1">{editId ? 'Edit Service Centre' : 'Add Authorised Service Centre'}</h3>
-        <p className="apna-text-muted text-xs text-slate-400 mb-4">Admin-only registry for official brand warranty & repair centres in Tinsukia.</p>
+        <p className="apna-text-muted text-xs text-slate-400 mb-4">Official brand warranty & repair centres. Each centre shows on its city's pages.</p>
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <input type="hidden" id="centre-edit-id" value={editId} />
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">City *</label>{' '}
+            <select id="centre-city" value={city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-slate-200">
+              {cities.map((c) => (
+                <option key={c.value} value={c.value}>{c.value}</option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Centre Name *</label>{' '}
             <input type="text" id="centre-name" required placeholder="e.g. HP World & Authorised Care" className={INPUT} {...field('name')} />
@@ -137,8 +149,8 @@ export function CentresPanel({ hidden }) {
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">Category *</label>{' '}
-              <select id="centre-category" className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-xs text-slate-200 focus:outline-none focus:border-emerald-500" {...field('category')}>
-                {CENTRE_CATEGORIES.map((c) => (
+              <select id="centre-category" className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-xs text-slate-200 focus:outline-none focus:border-emerald-500" value={category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                {categoryOptions.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
@@ -194,74 +206,116 @@ export function CentresPanel({ hidden }) {
 
 // ---------- News ----------
 
+const EMPTY_NEWS = { title: '', source: '', tag: '', url: '', summary: '', city: '', published: true };
+
 export function NewsPanel({ hidden }) {
   const newsItems = useStore((s) => s.newsItems);
-  const handleSubmit = (event) => {
+  const tags = useStore((s) => s.lists.newsTags);
+  const cities = useStore((s) => s.cities);
+  const activeCity = useStore((s) => s.activeCity);
+  const [form, setForm] = useState({ ...EMPTY_NEWS, city: activeCity });
+  const [editId, setEditId] = useState(null);
+  const [show, setShow] = useState('all'); // all | published | drafts
+  const field = (name) => ({ value: form[name], onChange: (e) => setForm({ ...form, [name]: e.target.value }) });
+  const tag = tags.includes(form.tag) ? form.tag : tags[0] || '';
+  const drafts = newsItems.filter((n) => n.published === false).length;
+  const list = newsItems.filter((n) => show === 'all' || (show === 'drafts' ? n.published === false : n.published !== false));
+
+  const submit = (published) => (event) => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const el = form.elements;
-    addNews({
-      title: el['news-title'].value,
-      source: el['news-source'].value,
-      tag: el['news-tag'].value,
-      url: el['news-url'].value,
-      summary: el['news-summary'].value,
-    });
-    form.reset();
+    if (saveNews(editId, { ...form, tag, published })) {
+      setForm({ ...EMPTY_NEWS, city: form.city });
+      setEditId(null);
+    }
+  };
+  const edit = (n) => {
+    setEditId(n.id);
+    setForm({ ...EMPTY_NEWS, ...n, city: n.city || activeCity, summary: n.summary || '', source: n.source || '', url: n.url || '' });
+    document.getElementById('admin-panel-news')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
     <div id="admin-panel-news" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 lg:grid-cols-3 gap-6`}>
       <div className="apna-surface bg-darksurface rounded-2xl border border-darkborder p-5 h-fit">
-        <h3 className="apna-text-main text-base font-extrabold text-white mb-1">Add City News Link</h3>
-        <p className="apna-text-muted text-xs text-slate-400 mb-4">Publish external local news links directly to the Home Page & News feed.</p>
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <h3 className="apna-text-main text-base font-extrabold text-white mb-1">{editId ? '✏️ Edit News' : 'Add City News'}</h3>
+        <p className="apna-text-muted text-xs text-slate-400 mb-4">Publish now, or save a draft that only admins can see and publish later. News shows on the Home page and the News page of its city.</p>
+        <form onSubmit={submit(true)} className="space-y-3.5">
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Headline *</label>{' '}
-            <input type="text" id="news-title" required placeholder="e.g. Tinsukia New Flyover Update" className={INPUT} />
+            <input type="text" id="news-title" required maxLength="200" placeholder="e.g. Tinsukia New Flyover Update" className={INPUT} {...field('title')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1">Source *</label>{' '}
-              <input type="text" id="news-source" required placeholder="Assam Tribune" className={INPUT} />
+              <label className="block text-xs font-bold text-slate-300 mb-1">Source</label>{' '}
+              <input type="text" id="news-source" maxLength="100" placeholder="Assam Tribune" className={INPUT} {...field('source')} />
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">Tag *</label>{' '}
-              <select id="news-tag" className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
-                {NEWS_TAGS.map((t) => (
+              <select id="news-tag" value={tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+                {tags.map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">News URL *</label>{' '}
-            <input type="url" id="news-url" required placeholder="https://..." className={INPUT} />
+            <label className="block text-xs font-bold text-slate-300 mb-1">City *</label>{' '}
+            <select id="news-city" {...field('city')} className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-slate-200">
+              {cities.map((c) => (
+                <option key={c.value} value={c.value}>{c.value}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">News link (URL)</label>{' '}
+            <input type="url" id="news-url" maxLength="500" placeholder="https://..." className={INPUT} {...field('url')} />
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Summary</label>{' '}
-            <textarea id="news-summary" rows="2" placeholder="Brief 1-line summary..." className={INPUT}></textarea>
+            <textarea id="news-summary" rows="3" maxLength="600" placeholder="Brief 1–2 line summary..." className={INPUT} {...field('summary')}></textarea>
           </div>
-          <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition">
-            Publish News Link
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="submit" id="news-publish" className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition">{editId ? 'Save & Publish' : 'Publish'}</button>
+            <button type="button" id="news-draft" onClick={submit(false)} className="bg-darkcard border border-darkborder hover:border-amber-500 text-slate-200 font-bold py-2.5 rounded-xl text-sm transition">Save as Draft</button>
+          </div>
+          {editId && (
+            <button type="button" onClick={() => { setEditId(null); setForm({ ...EMPTY_NEWS, city: activeCity }); }} className="w-full text-xs font-bold text-slate-400 hover:text-white">Cancel editing</button>
+          )}
         </form>
       </div>
-      <div className="lg:col-span-2 space-y-3" id="admin-news-list">
-        {newsItems.length === 0 ? (
-          <div className="bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400">No news links published yet.</div>
-        ) : (
-          newsItems.map((n) => (
-            <div key={n.id} className="apna-card bg-darkcard rounded-2xl border border-darkborder p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <span className="text-[10px] font-extrabold uppercase bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded">{n.tag} • {n.source}</span>
-                <h4 className="apna-text-main font-bold text-white text-sm mt-1">{n.title}</h4>
-                <a href={n.url} target="_blank" rel="noopener" className="text-xs text-emerald-400 hover:underline break-all">{n.url}</a>
-              </div>
-              <button onClick={() => deleteNews(n.id)} className="shrink-0 bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl transition">Delete</button>
-            </div>
-          ))
-        )}
+      <div className="lg:col-span-2 space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {[['all', `All (${newsItems.length})`], ['published', `Published (${newsItems.length - drafts})`], ['drafts', `Drafts (${drafts})`]].map(([key, label]) => (
+            <button key={key} type="button" id={`news-show-${key}`} onClick={() => setShow(key)} className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${show === key ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-darkcard text-slate-300 border-darkborder'}`}>{label}</button>
+          ))}
+        </div>
+        <div id="admin-news-list" className="space-y-3">
+          {list.length === 0 ? (
+            <div className="bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400">No news here yet.</div>
+          ) : (
+            list.map((n) => {
+              const draft = n.published === false;
+              return (
+                <div key={n.id} className={`apna-card bg-darkcard rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${draft ? 'border-dashed border-amber-500/50' : 'border-darkborder'}`}>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="text-[10px] font-extrabold uppercase bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded">{[n.tag, n.source].filter(Boolean).join(' • ')}</span>
+                      <span className="text-[10px] font-extrabold uppercase bg-sky-500/15 text-sky-300 px-2 py-0.5 rounded">{n.city || 'Tinsukia'}</span>
+                      {draft && <span className="news-draft-badge text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">Draft</span>}
+                    </div>
+                    <h4 className="apna-text-main font-bold text-white text-sm mt-1">{n.title}</h4>
+                    {n.url && <a href={n.url} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-400 hover:underline break-all">{n.url}</a>}
+                  </div>
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <button onClick={() => setNewsPublished(n.id, draft)} className={`text-xs font-bold px-3 py-2 rounded-xl ${draft ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'}`}>{draft ? 'Publish' : 'Unpublish'}</button>
+                    <button onClick={() => edit(n)} className="bg-darksurface border border-darkborder text-slate-200 text-xs font-bold px-3 py-2 rounded-xl">Edit</button>
+                    <button onClick={() => window.confirm('Delete this news post?') && deleteNews(n.id)} className="bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold px-3 py-2 rounded-xl transition">Delete</button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );
@@ -272,7 +326,6 @@ export function NewsPanel({ hidden }) {
 export function LiveListingsPanel({ hidden }) {
   const listings = useStore((s) => s.listings);
   const jobSeekers = useStore((s) => s.jobSeekers);
-  const catKey = useCatKey();
   const liveServices = listings.filter((l) => l.status === 'approved');
   const liveCandidates = jobSeekers.filter((j) => j.status === 'approved');
 
@@ -297,7 +350,7 @@ export function LiveListingsPanel({ hidden }) {
                   <td className="py-3 px-4">
                     <span className="text-xs font-semibold text-emerald-400">
                       {item.category}
-                      {catKey(item.category) === CAT.DOCTORS && item.subCategory ? ' (' + item.subCategory + ')' : ''}
+                      {item.subCategory ? ' (' + item.subCategory + ')' : ''}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-xs text-slate-300">Service Directory</td>

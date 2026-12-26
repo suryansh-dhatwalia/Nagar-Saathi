@@ -151,7 +151,8 @@ export async function restoreBackup(repo, payload) {
     }
 
     for (const [key, value] of Object.entries(backup.settings)) {
-      if (ADMIN_SETTINGS.includes(key) && value != null) await repo.setSetting(key, value, q);
+      // The automatic-backup schedule stays as it is on this server.
+      if (ADMIN_SETTINGS.includes(key) && key !== 'lastAutoBackupAt' && value != null) await repo.setSetting(key, value, q);
     }
 
     if (backup.adminLog.length) {
@@ -159,10 +160,11 @@ export async function restoreBackup(repo, payload) {
       // Oldest first, so the newest entries get the highest ids.
       for (const entry of [...backup.adminLog].reverse()) {
         if (!entry || Number.isNaN(Date.parse(entry.t))) continue;
-        await q('INSERT INTO admin_log (at, action, detail) VALUES ($1::timestamptz, $2, $3)', [
+        await q('INSERT INTO admin_log (at, action, detail, actor) VALUES ($1::timestamptz, $2, $3, $4)', [
           entry.t,
           String(entry.a || '').slice(0, 80),
           String(entry.d || '').slice(0, 240),
+          String(entry.u || '').slice(0, 80),
         ]);
       }
     }

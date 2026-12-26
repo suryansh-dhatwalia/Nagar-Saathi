@@ -1,4 +1,4 @@
-import logo from '../../assets/logo.png';
+import { DEFAULT_LOGO, DEFAULT_SITE_CONTENT } from '../../lib/cms';
 import { switchTab } from '../../store/actions/ui';
 import { useFeature } from '../../store/selectors';
 import { useStore } from '../../store/store';
@@ -24,6 +24,8 @@ const NAV_ITEMS = [
 export default function Header() {
   const activeTab = useStore((s) => s.activeTab);
   const activeCity = useStore((s) => s.activeCity);
+  const content = useStore((s) => s.siteContent);
+  const styledName = content.siteName === DEFAULT_SITE_CONTENT.siteName;
   const communityOn = useFeature('community');
 
   return (
@@ -33,14 +35,14 @@ export default function Header() {
           <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => switchTab('home')}>
             <div className="leading-tight">
               <div className="ns-brand">
-                <img src={logo} alt="" />
+                <img src={content.logo || DEFAULT_LOGO} alt="" />
                 <div>
-                  <b>Nagar<i>Saathi</i></b>
-                  <small>Your city. Your saathi.</small>
+                  <b>{styledName ? <>Nagar<i>Saathi</i></> : content.siteName}</b>
+                  {content.tagline && <small>{content.tagline}</small>}
                 </div>
               </div>
               <span id="header-brand-emoji" className="hidden">🏙️</span>
-              <span id="header-brand-title" className="hidden">NagarSaathi</span>
+              <span id="header-brand-title" className="hidden">{content.siteName}</span>
               <span id="header-city-subtitle" className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">{activeCity} Edition</span>
             </div>
           </div>

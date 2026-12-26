@@ -50,7 +50,7 @@ export function createSessions(repo, { secureCookies }) {
     const token = readCookie(req, SESSION_COOKIE);
     if (!token || token.length > 100) return null;
     const { rows } = await repo.query(
-      `SELECT s.email, u.name, u.picture FROM user_sessions s JOIN users u ON u.email = s.email
+      `SELECT s.email, s.created_at, u.name, u.picture FROM user_sessions s JOIN users u ON u.email = s.email
        WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
       [hashToken(token)],
     );

@@ -16,6 +16,7 @@
     "bundle": "bash scripts/bundle.sh"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@electric-sql/pglite": "^0.6.4",
     "bcryptjs": "^3.0.3",
     "express": "^5.3.0",

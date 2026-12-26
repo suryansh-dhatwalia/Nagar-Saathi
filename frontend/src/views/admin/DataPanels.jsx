@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchAnalytics, summarizeAnalytics } from '../../lib/analytics';
-import { addGarmentOption, removeGarmentOption, saveMistriContact } from '../../store/actions/adminContent';
+import { saveMistriContact } from '../../store/actions/adminContent';
+import { switchAdminSubTab } from '../../store/actions/ui';
 import {
   backupAnalyticsJson,
   downloadFullBackup,
@@ -111,15 +112,10 @@ function MistriContactForm() {
 export function CategoriesPanel({ hidden }) {
   const categories = useStore((s) => s.categories);
   const listings = useStore((s) => s.listings);
-  const garmentOptions = useStore((s) => s.garmentOptions);
   const dataVersion = useStore((s) => s.dataVersion);
-  const [newGarment, setNewGarment] = useState('');
   const [newCat, setNewCat] = useState({ emoji: '', name: '' });
   const deleted = deletedDefaultCategories();
 
-  const addGarment = () => {
-    if (addGarmentOption(newGarment)) setNewGarment('');
-  };
   const addCat = () => {
     if (addCategory(newCat.name, newCat.emoji)) setNewCat({ emoji: '', name: '' });
   };
@@ -134,20 +130,10 @@ export function CategoriesPanel({ hidden }) {
             <CategoryRow key={`${c.key}|${c.name}|${c.emoji}`} category={c} count={listings.filter((l) => l.category === c.name).length} />
           ))}
         </div>
-        <div className="mt-5 space-y-2">
-          <h3 className="apna-text-main text-sm font-extrabold text-white">👕 Readymade Garments checkboxes</h3>
-          <div id="admin-garment-list" className="flex flex-wrap gap-2">
-            {garmentOptions.map((o, i) => (
-              <span key={`${o}-${i}`} className="bg-darkcard border border-darkborder rounded-lg px-2.5 py-1.5 text-xs text-white apna-text-main">
-                {o} <button onClick={() => removeGarmentOption(i)} aria-label="Remove" className="text-rose-400 font-bold ml-1">✕</button>
-              </span>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input id="admin-garment-new" value={newGarment} onChange={(e) => setNewGarment(e.target.value)} maxLength="40" placeholder="New checkbox name" className="rounded-lg px-3 py-2 bg-darkcard border border-darkborder text-sm text-white apna-input" />
-            <button onClick={addGarment} className="bg-emerald-600 text-white text-xs font-extrabold px-4 py-2 rounded-lg">Add</button>
-          </div>
-        </div>
+        <p className="mt-5 text-xs text-slate-300 bg-violet-500/10 border border-violet-500/30 rounded-xl p-3">
+          🧩 Sub-categories (Doctor specializations, Readymade Garments item types, and any other category) are managed in{' '}
+          <button type="button" onClick={() => switchAdminSubTab('subcategories')} className="font-extrabold text-violet-300 underline">Sub-categories</button>.
+        </p>
         <div className="mt-5 space-y-2">
           <h3 className="apna-text-main text-sm font-extrabold text-white">📞 Mistrikhoj contact us</h3>
           <MistriContactForm key={dataVersion} />

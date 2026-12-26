@@ -1,3 +1,5 @@
+import { openDeleteAccount } from '../store/actions/cms';
+import { inCity } from '../lib/city';
 import { useState } from 'react';
 import MarketCard from '../components/cards/MarketCard';
 import { logout } from '../store/actions/auth';
@@ -8,11 +10,12 @@ import { useStore } from '../store/store';
 
 export default function MarketView({ hidden }) {
   const market = useStore((s) => s.market);
+  const activeCity = useStore((s) => s.activeCity);
   const user = useVerifiedUser();
   const [search, setSearch] = useState('');
   const mine = user ? market.filter((x) => x.email === user.email) : [];
   const q = search.toLowerCase().trim();
-  const list = liveMarketItems(market).filter((x) => !q || (x.name + ' ' + x.details).toLowerCase().includes(q));
+  const list = liveMarketItems(market).filter(inCity(activeCity)).filter((x) => !q || (x.name + ' ' + x.details).toLowerCase().includes(q));
 
   return (
     <section id="view-market" className={`${hidden ? 'hidden ' : ''}fade-in max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-7`}>
@@ -30,7 +33,10 @@ export default function MarketView({ hidden }) {
         {user ? (
           <div className="apna-surface bg-darksurface border border-emerald-500/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-emerald-400 font-semibold">✔ Signed in as {user.name} ({user.email}). Your items are highlighted and show a Delete button.</span>
-            <button onClick={logout} className="text-rose-400 font-bold hover:underline">Sign out</button>
+            <span className="flex flex-wrap gap-3">
+              <button onClick={() => logout()} className="text-rose-400 font-bold hover:underline">Sign out</button>
+              <button id="mk-delete-profile" onClick={openDeleteAccount} className="text-slate-400 font-bold hover:text-rose-300 hover:underline">🗑️ Delete my profile</button>
+            </span>
           </div>
         ) : (
           <div className="apna-surface bg-darksurface border border-darkborder rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">

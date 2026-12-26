@@ -26,7 +26,7 @@ export async function handleGoogleCredential(response) {
   }
 }
 
-export async function logout() {
+export async function logout({ quiet = false } = {}) {
   disableGoogleAutoSelect();
   try {
     await api.post('/auth/logout'); // ends the session on the server and clears the cookie
@@ -35,7 +35,7 @@ export async function logout() {
   }
   setState({ loggedInUser: null });
   closeModal('login');
-  showToast('Logged out successfully.', 'info');
+  if (!quiet) showToast('Logged out successfully.', 'info');
   loadData();
 }
 
@@ -59,15 +59,15 @@ export const currentVerifiedUser = () => (isVerifiedUser(getState().loggedInUser
 
 async function enterAdmin(token, message) {
   setAdminToken(token);
-  setState({ isAdminUnlocked: true });
+  setState({ isAdminUnlocked: true, adminSubTab: 'dashboard' });
   showToast(message, 'success');
   await loadData(); // pending items, enquiries, suggestions and the activity log
 }
 
-/** Resolves to true when the password was accepted. */
-export async function unlockAdmin(password) {
+/** Resolves to true when the username and password were accepted. */
+export async function unlockAdmin(username, password) {
   try {
-    const { token } = await api.post('/admin/login', { password: password.trim() });
+    const { token } = await api.post('/admin/login', { username: username.trim().toLowerCase(), password: password.trim() });
     await enterAdmin(token, 'Admin Backend unlocked!');
     return true;
   } catch (error) {

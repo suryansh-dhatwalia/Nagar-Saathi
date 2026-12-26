@@ -1,14 +1,89 @@
+import { inCity } from '../../lib/city';
 import { BLOOD_GROUPS } from '../../constants/content';
+import { useState } from 'react';
+import { findMyDonorProfile, updateMyDonorProfile } from '../../store/actions/people';
+import { useVerifiedUser } from '../../store/selectors';
 import { setState, useStore } from '../../store/store';
 
 const FILTERS = ['ALL', ...BLOOD_GROUPS];
+
+/** '2026-11-15' → '15 Nov 2026' */
+export const formatDonationDate = (iso) =>
+  new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in the visitor's time zone
+
+function DonationDateForm({ donor, ids }) {
+  const [date, setDate] = useState(donor.lastDonationDate || '');
+  const [saving, setSaving] = useState(false);
+  const changed = date !== (donor.lastDonationDate || '');
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    await updateMyDonorProfile(donor.id, { lastDonationDate: date });
+    setSaving(false);
+  };
+  return (
+    <form onSubmit={save} className="flex flex-wrap items-end gap-2">
+      <label className="flex-1 min-w-[10rem]">
+        <span className="block text-xs font-bold text-slate-300 mb-1">Last blood donation date</span>
+        <input type="date" id={ids ? 'my-donor-date' : undefined} max={today()} value={date} onChange={(e) => setDate(e.target.value)} className="apna-input w-full px-3 py-2 bg-darksurface border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-rose-500" />
+      </label>
+      <button type="submit" id={ids ? 'my-donor-date-save' : undefined} disabled={!changed || saving} className="min-h-[40px] bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-extrabold px-4 rounded-xl transition">
+        {saving ? 'Saving…' : 'Save date'}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * The signed-in donor's own profile: turn it off/on (hidden from patients while off) and update
+ * the last donation date. Shows nothing for anyone without a donor profile.
+ */
+export function MyDonorProfile({ inModal = false }) {
+  const ids = !inModal; // element ids only on the home page copy (no duplicates)
+  const user = useVerifiedUser();
+  const welfare = useStore((s) => s.welfareSubmissions);
+  const [busy, setBusy] = useState(false);
+  const mine = findMyDonorProfile(welfare, user);
+  if (!mine) return null;
+  const on = mine.active !== false;
+  const toggle = async () => {
+    setBusy(true);
+    await updateMyDonorProfile(mine.id, { active: !on });
+    setBusy(false);
+  };
+  return (
+    <div id={ids ? 'my-donor-profile' : undefined} className="apna-card bg-darkcard border border-rose-500/40 rounded-xl p-3 sm:p-4 mb-3 space-y-3 text-left">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">🩸 My donor profile</p>
+          <p className="apna-text-main text-sm font-extrabold text-white truncate">{mine.name} • {mine.bloodGroup}</p>
+          <p id={ids ? 'my-donor-status' : undefined} className={`text-xs font-bold ${on ? 'text-emerald-400' : 'text-amber-300'}`}>
+            {on ? '🟢 On: patients can see and call you' : '⏸️ Off: hidden from the donor list'}
+          </p>
+        </div>
+        <button
+          type="button"
+          id={ids ? 'my-donor-toggle' : undefined}
+          onClick={toggle}
+          disabled={busy}
+          className={`min-h-[40px] text-xs font-extrabold px-4 rounded-xl transition disabled:opacity-50 ${on ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}`}
+        >
+          {busy ? 'Saving…' : on ? 'Turn off my profile' : 'Turn on again'}
+        </button>
+      </div>
+      <DonationDateForm key={mine.id + ':' + (mine.lastDonationDate || '')} donor={mine} ids={ids} />
+    </div>
+  );
+}
 
 export function BloodDonorsList() {
   const welfare = useStore((s) => s.welfareSubmissions);
   const activeCity = useStore((s) => s.activeCity);
   const filter = useStore((s) => s.bloodFilter);
   const donors = welfare.filter(
-    (w) => w.type === 'donate_blood' && w.consent && w.approved !== false && (!w.city || w.city === activeCity),
+    (w) => w.type === 'donate_blood' && w.consent && w.approved !== false && w.active !== false && inCity(activeCity)(w),
   );
   const shown = donors.filter((d) => filter === 'ALL' || d.bloodGroup === filter);
 
@@ -37,6 +112,7 @@ export function BloodDonorsList() {
               <div className="min-w-0 flex-1">
                 <p className="apna-text-main text-sm font-extrabold text-white truncate">{d.name}</p>
                 <p className="text-[11px] text-slate-400 truncate">📍 {d.address}</p>
+                {d.lastDonationDate && <p className="text-[11px] text-slate-400 leading-snug">🩸 Last donated {formatDonationDate(d.lastDonationDate)}</p>}
               </div>
               <a href={`tel:${d.phone}`} className="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-3 rounded-xl">📞 Call</a>
             </div>
@@ -50,7 +126,7 @@ export function BloodDonorsList() {
 export function HelpRequestsSection() {
   const welfare = useStore((s) => s.welfareSubmissions);
   const activeCity = useStore((s) => s.activeCity);
-  const requests = welfare.filter((w) => w.type === 'need_help' && w.approved && (!w.city || w.city === activeCity));
+  const requests = welfare.filter((w) => w.type === 'need_help' && w.approved && inCity(activeCity)(w));
 
   return (
     <div id="home-help-section" className={`${requests.length === 0 ? 'hidden ' : ''}max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pb-6`}>

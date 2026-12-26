@@ -1,3 +1,4 @@
+import { subCategoriesOf } from '../../lib/cms';
 import { CAT, PROVIDER_CONFIG } from '../../constants/categories';
 import { categoryKey } from '../../lib/categories';
 import { makeId } from '../../lib/format';
@@ -25,7 +26,10 @@ async function sendServiceListing(form, photos) {
   const key = categoryKey(s.categories, form.category);
   const is = (k) => key === k;
 
-  const subCategory = is(CAT.DOCTORS) ? form.doctorSub : '';
+  // Any category with sub-categories (Admin → Categories) needs one: Doctors' specialization,
+  // Readymade Garments' item type, ...
+  const subOptions = subCategoriesOf(s.subCategories, key);
+  const subCategory = subOptions.length && subOptions.includes(form.subCat) ? form.subCat : '';
   const schoolClasses = is(CAT.SCHOOLS) ? form.schoolClasses : '';
   const playhouseAvailable = is(CAT.SCHOOLS) ? form.playhouse : '';
   const schoolEstablishedDate = is(CAT.SCHOOLS) ? form.schoolEstablished : '';
@@ -63,7 +67,9 @@ async function sendServiceListing(form, photos) {
   if (is(CAT.TEMPLES) && templeDayClosed === 'Yes' && (!templeBreakStart || !templeBreakEnd)) {
     return fail('Please enter the daytime closing and reopening times.');
   }
-  if (is(CAT.DOCTORS) && !subCategory) return fail('Please select a Doctor Sub-Category / Specialization.');
+  if (subOptions.length && !subCategory) {
+    return fail(is(CAT.DOCTORS) ? 'Please select a Doctor Sub-Category / Specialization.' : 'Please select the Sub-Category / Item Type.');
+  }
   if (is(CAT.SCHOOLS) && (!schoolClasses || !playhouseAvailable || !schoolEstablishedDate)) {
     return fail('Please select Classes Covered, Playhouse availability, and the school established date.');
   }
@@ -87,7 +93,6 @@ async function sendServiceListing(form, photos) {
     city: s.activeCity,
     name: form.name.trim(),
     category: form.category,
-    garmentItems: is(CAT.GARMENTS) ? form.garmentItems : [],
     subCategory,
     schoolClasses,
     playhouseAvailable,

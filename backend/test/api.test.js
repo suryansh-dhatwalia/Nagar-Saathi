@@ -75,7 +75,7 @@ describe('NagarSaathi API', () => {
     const { status, json } = await call('GET', '/data');
     assert.equal(status, 200);
     assert.equal(json.emergencyContacts.length, 5);
-    assert.deepEqual(json.meta, { admin: false, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false, googleClientId: '' });
+    assert.deepEqual(json.meta, { admin: false, adminAccount: null, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false, googleClientId: '' });
   });
 
   test('first-time admin setup works once', async () => {
@@ -268,7 +268,8 @@ describe('NagarSaathi API', () => {
   });
 
   test('blood donors are listed at once; help requests wait for approval', async () => {
-    await call('POST', '/welfare', { body: { type: 'donate_blood', name: 'Donor', phone: '9000000001', bloodGroup: 'O+', consent: true } });
+    const donor1 = await signIn('donor1@example.com');
+    assert.equal((await call('POST', '/welfare', { user: donor1, body: { type: 'donate_blood', name: 'Donor', phone: '9000000001', bloodGroup: 'O+', consent: true } })).status, 201);
     await call('POST', '/welfare', { body: { type: 'need_help', name: 'Needy', phone: '9000000002', consent: true, approved: true } });
     await call('POST', '/welfare', { body: { type: 'need_blood', name: 'Urgent', phone: '9000000003', bloodGroup: 'A+' } });
     const pub = (await call('GET', '/data')).json.welfareSubmissions;
@@ -278,16 +279,65 @@ describe('NagarSaathi API', () => {
 
   test("donor's age and notes stay private; the donor list still works", async () => {
     await call('POST', '/welfare', {
+      user: await signIn('private.donor@example.com'),
       body: { type: 'donate_blood', name: 'Private Donor', phone: '9000000004', bloodGroup: 'B+', consent: true, address: 'Chirwapatty', extra: 'Age 34', notes: 'diabetic', hiddenField: 'x' },
     });
     const donor = (await call('GET', '/data')).json.welfareSubmissions.find((w) => w.name === 'Private Donor');
     assert.equal(donor.extra, undefined);
     assert.equal(donor.notes, undefined);
     assert.equal(donor.hiddenField, undefined);
+    assert.equal(donor.ownerEmail, undefined, "the donor's email is never public");
     assert.deepEqual([donor.bloodGroup, donor.phone, donor.address], ['B+', '9000000004', 'Chirwapatty']);
     const full = (await call('GET', '/data', { admin })).json.welfareSubmissions.find((w) => w.name === 'Private Donor');
     assert.equal(full.extra, 'Age 34', 'the admin still sees everything');
     assert.equal(full.hiddenField, undefined);
+  });
+
+  test('blood donor: sign-in needed; only the donor can turn the profile off or update the date', async () => {
+    const anon = await call('POST', '/welfare', { body: { type: 'donate_blood', name: 'Anon', phone: '9000000031', bloodGroup: 'A+', consent: true } });
+    assert.equal(anon.status, 401);
+    assert.equal(anon.json.code, 'login_required');
+
+    const owner = await signIn('ravi.donor@example.com');
+    const other = await signIn('someone.else@example.com');
+    const created = await call('POST', '/welfare', {
+      user: owner,
+      body: { type: 'donate_blood', name: 'Ravi Donor', phone: '9000000032', bloodGroup: 'AB-', consent: true, lastDonationDate: '2026-10-01', ownerEmail: 'evil@example.com' },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.ownerEmail, 'ravi.donor@example.com', 'the owner comes from the sign-in, not the form');
+    assert.equal(created.json.lastDonationDate, '2026-10-01');
+    const id = created.json.id;
+    const again = await call('POST', '/welfare', { user: owner, body: { type: 'donate_blood', name: 'Ravi 2', phone: '9000000033', bloodGroup: 'AB-', consent: true } });
+    assert.equal(again.status, 409, 'one donor profile per email');
+
+    // Nobody else can change it, and other sites cannot either.
+    assert.equal((await call('PATCH', `/welfare/${id}/donor`, { user: other, body: { active: false } })).status, 404);
+    assert.equal((await call('PATCH', `/welfare/${id}/donor`, { body: { active: false } })).status, 401);
+    assert.equal((await call('PATCH', `/welfare/${id}/donor`, { user: owner, client: false, body: { active: false } })).status, 403);
+
+    // Turn off: gone from the public list, still visible to the donor.
+    const off = await call('PATCH', `/welfare/${id}/donor`, { user: owner, body: { active: false } });
+    assert.equal(off.status, 200);
+    assert.equal(off.json.active, false);
+    const publicList = (await call('GET', '/data')).json.welfareSubmissions;
+    assert.ok(!publicList.some((w) => w.id === id), 'a turned-off donor is not listed');
+    const mine = (await call('GET', '/data', { user: owner })).json.welfareSubmissions.find((w) => w.id === id);
+    assert.equal(mine.active, false);
+    assert.ok(!(await call('GET', '/data', { user: other })).json.welfareSubmissions.some((w) => w.id === id));
+
+    // Dates: the future is refused; a real date is saved; '' clears it.
+    assert.equal((await call('PATCH', `/welfare/${id}/donor`, { user: owner, body: { lastDonationDate: '2999-01-01' } })).status, 400);
+    assert.equal((await call('PATCH', `/welfare/${id}/donor`, { user: owner, body: { lastDonationDate: '2026-02-30' } })).status, 400);
+    const on = await call('PATCH', `/welfare/${id}/donor`, { user: owner, body: { active: true, lastDonationDate: '2026-11-15' } });
+    assert.deepEqual([on.json.active, on.json.lastDonationDate], [true, '2026-11-15']);
+    const listed = (await call('GET', '/data')).json.welfareSubmissions.find((w) => w.id === id);
+    assert.equal(listed.lastDonationDate, '2026-11-15');
+    assert.equal((await call('PATCH', `/welfare/${id}/donor`, { user: owner, body: { lastDonationDate: '' } })).json.lastDonationDate, null);
+
+    // Help requests cannot be given an owner through the form.
+    const help = await call('POST', '/welfare', { body: { type: 'need_help', name: 'Helpme', phone: '9000000034', consent: true, ownerEmail: 'x@example.com' } });
+    assert.equal(help.json.ownerEmail, '');
   });
 
   test('marketplace: other people see a masked email and no admin notes', async () => {
@@ -366,8 +416,184 @@ describe('NagarSaathi API', () => {
     assert.equal((await call('GET', '/admin/log', { admin })).status, 200);
   });
 
+  test('News Admin: separate login that can only manage news, headlines and news tags', async () => {
+    const made = await call('POST', '/admin/accounts', { admin, body: { username: 'news.desk', displayName: 'News Desk', role: 'news', password: 'Headline#2027', confirm: 'Headline#2027' } });
+    assert.equal(made.status, 201);
+    assert.equal(made.json.role, 'news');
+    assert.equal(made.json.password_hash, undefined, 'never sends the hash');
+    assert.equal((await call('POST', '/admin/accounts', { admin, body: { username: 'news.desk', role: 'news', password: 'Another#2027', confirm: 'Another#2027' } })).status, 409);
+    const login = await call('POST', '/admin/login', { body: { username: 'NEWS.DESK', password: 'Headline#2027' } });
+    assert.equal(login.status, 200, 'username is not case-sensitive');
+    const news = login.json.token;
+
+    // Allowed: news (drafts and published), homepage headlines, news tags.
+    const draft = { id: 'news-draft-1', title: 'Flyover opens next week', tag: 'Civic', source: 'TMB', url: 'https://example.com/a', published: false };
+    assert.equal((await call('PUT', '/admin/collections/newsItems/news-draft-1', { admin: news, body: draft })).status, 200);
+    assert.equal((await call('PUT', '/admin/collections/highlights/hl-n1', { admin: news, body: { id: 'hl-n1', text: 'Water supply off on Sunday', active: true } })).status, 200);
+    assert.equal((await call('PUT', '/admin/order/highlights', { admin: news, body: { ids: ['hl-n1'] } })).status, 200);
+    assert.equal((await call('PUT', '/admin/settings/newsTags', { admin: news, body: { value: ['Civic', 'Sports'] } })).status, 200);
+    assert.equal((await call('POST', '/admin/log', { admin: news, body: { action: 'Published news', detail: 'x' } })).status, 204);
+
+    // Refused: everything else.
+    for (const [method, path, payload] of [
+      ['PUT', '/admin/collections/listings/x1', { id: 'x1', name: 'x', category: 'Doctors' }],
+      ['DELETE', '/admin/collections/ads/ad-1'],
+      ['PUT', '/admin/settings/siteContent', { value: { siteName: 'Hacked' } }],
+      ['PUT', '/admin/settings/features', { value: { community: true } }],
+      ['GET', '/admin/backup'],
+      ['POST', '/admin/restore', {}],
+      ['GET', '/admin/backups'],
+      ['GET', '/admin/log'],
+      ['GET', '/admin/analytics'],
+      ['GET', '/admin/accounts'],
+      ['POST', '/admin/accounts', { username: 'evil', role: 'super', password: 'Evil#20270', confirm: 'Evil#20270' }],
+      ['GET', '/admin/users'],
+      ['DELETE', '/admin/users/a%40b.com'],
+    ]) {
+      const res = await call(method, path, { admin: news, body: payload });
+      assert.equal(res.status, 403, `${method} ${path} must be refused for a News Admin`);
+    }
+
+    // What the News Admin's page receives: drafts, but no private data.
+    const data = (await call('GET', '/data', { admin: news })).json;
+    assert.equal(data.meta.adminAccount.role, 'news');
+    assert.deepEqual(data.meta.adminAccount.permissions, ['news']);
+    assert.ok(data.newsItems.some((n) => n.id === 'news-draft-1'), 'sees drafts');
+    assert.deepEqual(data.inquiries, []);
+    assert.deepEqual(data.suggestions, []);
+    assert.equal(data.adminLog, undefined);
+    assert.ok(data.listings.every((l) => l.status === 'approved'), 'no pending listings');
+    assert.equal(data.settings.lastBackupAt, undefined);
+    // The public never sees drafts; the Super Admin does.
+    assert.ok(!(await call('GET', '/data')).json.newsItems.some((n) => n.id === 'news-draft-1'));
+    assert.ok((await call('GET', '/data', { admin })).json.newsItems.some((n) => n.id === 'news-draft-1'));
+    const published = await call('PUT', '/admin/collections/newsItems/news-draft-1', { admin: news, body: { ...draft, published: true } });
+    assert.equal(published.status, 200);
+    assert.ok((await call('GET', '/data')).json.newsItems.some((n) => n.id === 'news-draft-1'), 'published news is public');
+
+    // The log records which account did it.
+    const log = (await call('GET', '/admin/log', { admin })).json;
+    assert.ok(log.some((r) => r.a === 'Published news' && r.u === 'news.desk'));
+
+    // Turning the account off ends its session at once.
+    const id = made.json.id;
+    assert.equal((await call('PATCH', `/admin/accounts/${id}`, { admin, body: { active: false } })).status, 200);
+    assert.equal((await call('GET', '/data', { admin: news })).json.meta.admin, false, 'old token no longer works');
+    assert.equal((await call('POST', '/admin/login', { body: { username: 'news.desk', password: 'Headline#2027' } })).status, 403);
+    assert.equal((await call('PATCH', `/admin/accounts/${id}`, { admin, body: { active: true, password: 'Fresh#Head2027', confirm: 'Fresh#Head2027' } })).status, 200);
+    assert.equal((await call('POST', '/admin/login', { body: { username: 'news.desk', password: 'Fresh#Head2027' } })).status, 200, 'password reset works');
+  });
+
+  test('admin accounts: the last Super Admin cannot be removed, demoted or turned off', async () => {
+    const { accounts } = (await call('GET', '/admin/accounts', { admin })).json;
+    const me = accounts.find((a) => a.username === 'admin');
+    assert.equal(me.role, 'super');
+    assert.equal((await call('DELETE', `/admin/accounts/${me.id}`, { admin })).status, 400, 'not yourself');
+    assert.equal((await call('PATCH', `/admin/accounts/${me.id}`, { admin, body: { role: 'news' } })).status, 400);
+    assert.equal((await call('PATCH', `/admin/accounts/${me.id}`, { admin, body: { active: false } })).status, 400);
+    assert.equal((await call('POST', '/admin/accounts', { admin, body: { username: 'X!', role: 'news', password: 'Headline#2027', confirm: 'Headline#2027' } })).status, 400);
+    const second = await call('POST', '/admin/accounts', { admin, body: { username: 'priya', role: 'super', password: 'Second#Admin27', confirm: 'Second#Admin27' } });
+    assert.equal(second.status, 201);
+    assert.equal((await call('DELETE', `/admin/accounts/${second.json.id}`, { admin })).status, 204);
+  });
+
+  test('a signed-in user deletes their own profile after confirming their email', async () => {
+    const carol = await signIn('carol@example.com');
+    const item = { name: 'Old study table', price: 1500, contact: '9876543210', details: 'Wooden table, good condition', photos: [PHOTO] };
+    assert.equal((await call('POST', '/market', { user: carol, body: item })).status, 201);
+    assert.equal((await call('POST', '/site-reviews', { user: carol, body: { rating: 5, text: 'Very useful site' } })).status, 201);
+    assert.equal((await call('POST', '/welfare', { user: carol, body: { type: 'donate_blood', name: 'Carol', phone: '9876500000', bloodGroup: 'O+', consent: true } })).status, 201);
+
+    const me = await call('GET', '/me', { user: carol });
+    assert.equal(me.status, 200);
+    assert.deepEqual(me.json.counts, { usedItems: 1, donorProfiles: 1, ratings: 0, siteReviews: 1, forumPosts: 0 });
+    assert.equal(me.json.recentSignIn, true);
+    assert.equal((await call('GET', '/me')).status, 401, 'needs sign-in');
+
+    assert.equal((await call('POST', '/me/delete', { user: carol, body: { confirmEmail: 'carol@example.com' }, client: false })).status, 403, 'other sites cannot do it');
+    const wrong = await call('POST', '/me/delete', { user: carol, body: { confirmEmail: 'someone@example.com' } });
+    assert.equal(wrong.status, 400);
+    assert.equal(wrong.json.code, 'confirm_email');
+
+    // An old sign-in must be renewed first (the email is verified by Google again).
+    await db.query("UPDATE user_sessions SET created_at = now() - interval '1 hour' WHERE email = 'carol@example.com'");
+    const stale = await call('POST', '/me/delete', { user: carol, body: { confirmEmail: 'carol@example.com' } });
+    assert.equal(stale.status, 401);
+    assert.equal(stale.json.code, 'reauth_required');
+    assert.equal((await call('GET', '/me', { user: carol })).json.recentSignIn, false);
+
+    const fresh = await signIn('carol@example.com');
+    const done = await call('POST', '/me/delete', { user: fresh, body: { confirmEmail: ' Carol@Example.com ' } });
+    assert.equal(done.status, 200);
+    assert.deepEqual(done.json, { usedItems: 1, donorProfiles: 1, ratings: 0, siteReviews: 1, forumPosts: 0, account: 1 });
+    assert.match(done.cookie, /ns_session=;/, 'cookie cleared');
+
+    assert.equal((await call('GET', '/data', { user: fresh })).json.meta.user, null, 'signed out everywhere');
+    assert.equal((await call('GET', '/data', { user: carol })).json.meta.user, null);
+    const all = (await call('GET', '/data', { admin })).json;
+    assert.ok(!all.market.some((m) => m.email === 'carol@example.com'));
+    assert.ok(!all.siteReviews.some((r) => r.email === 'carol@example.com'));
+    assert.ok(!all.welfareSubmissions.some((w) => w.ownerEmail === 'carol@example.com'));
+    assert.ok((await call('GET', '/admin/log', { admin })).json.some((r) => r.a === 'User deleted own account'));
+  });
+
+  test('Super Admin sees registered users and can delete an account', async () => {
+    const dave = await signIn('dave@example.com');
+    assert.equal((await call('POST', '/site-reviews', { user: dave, body: { rating: 4, text: 'Good portal' } })).status, 201);
+    const users = (await call('GET', '/admin/users', { admin })).json;
+    const row = users.find((u) => u.email === 'dave@example.com');
+    assert.equal(row.counts.siteReviews, 1);
+    assert.equal(row.sessions, 1);
+    assert.equal((await call('GET', '/admin/users')).status, 401);
+    const removed = await call('DELETE', '/admin/users/dave%40example.com', { admin });
+    assert.equal(removed.status, 200);
+    assert.equal(removed.json.siteReviews, 1);
+    assert.equal((await call('GET', '/data', { user: dave })).json.meta.user, null);
+    assert.equal((await call('DELETE', '/admin/users/nobody%40example.com', { admin })).status, 404);
+  });
+
+  test('automatic backups: made, listed, downloaded and restored; once a day', async () => {
+    const made = await call('POST', '/admin/backups', { admin });
+    assert.equal(made.status, 201);
+    assert.match(made.json.name, /^nagarsaathi-manual-\d{4}-\d{2}-\d{2}-\d{6}\.json$/);
+    assert.equal(made.json.storage, 'database');
+    const listed = (await call('GET', '/admin/backups', { admin })).json;
+    assert.equal(listed.storage, 'database');
+    assert.ok(listed.backups.some((b) => b.name === made.json.name && b.sizeBytes > 100));
+    const file = await call('GET', '/admin/backups/' + made.json.name, { admin });
+    assert.equal(file.status, 200);
+    assert.equal(file.json.type, 'nagarsaathi-server-backup');
+    assert.equal((await call('GET', '/admin/backups/..%2Fetc%2Fpasswd', { admin })).status, 400);
+    assert.equal((await call('POST', `/admin/backups/${made.json.name}/restore`, { admin })).status, 200);
+
+    const { createBackupStore } = await import('../src/autoBackup.js');
+    const store = createBackupStore({ repo: createRepository(db), config: { backupKeep: 3 } });
+    await db.query("DELETE FROM site_settings WHERE key = 'lastAutoBackupAt'");
+    assert.equal(await store.claimDaily(), true, 'first run of the day');
+    assert.equal(await store.claimDaily(), false, 'not twice in a day');
+    for (let i = 0; i < 4; i += 1) {
+      await store.run('auto');
+      await new Promise((r) => setTimeout(r, 1100)); // names have one-second precision
+    }
+    assert.equal((await store.list()).length, 3, 'keeps only the newest BACKUP_KEEP files');
+  });
+
+  test('CMS settings: site content is public, size-limited and admin-only to change', async () => {
+    const content = { siteName: 'NagarSaathi', tagline: 'Your city. Your saathi.', helpdeskEmail: 'support@nagarsaathi.in' };
+    assert.equal((await call('PUT', '/admin/settings/siteContent', { admin, body: { value: content } })).status, 200);
+    assert.equal((await call('PUT', '/admin/settings/cities', { admin, body: { value: [{ value: 'Tinsukia', label: 'Tinsukia, Assam', live: true }] } })).status, 200);
+    const settings = (await call('GET', '/data')).json.settings;
+    assert.deepEqual(settings.siteContent, content);
+    assert.equal(settings.cities.length, 1);
+    assert.equal((await call('PUT', '/admin/settings/siteContent', { body: { value: content } })).status, 401);
+    assert.equal((await call('PUT', '/admin/settings/siteContent', { admin, body: { value: { logo: 'x'.repeat(1000 * 1024) } } })).status, 413);
+    assert.equal((await call('PUT', '/admin/settings/lastAutoBackupAt', { admin, body: { value: '2000-01-01' } })).status, 404);
+  });
+
   test('admin login locks after 5 wrong passwords', async () => {
-    for (let i = 0; i < 4; i += 1) assert.equal((await call('POST', '/admin/login', { body: { password: 'wrong' } })).status, 401);
+    assert.equal((await call('POST', '/admin/login', { body: { username: 'news.desk', password: 'wrong-password' } })).status, 401);
+    assert.equal((await call('POST', '/admin/login', { body: { username: 'no-such-admin', password: 'Assam#Tea2027' } })).status, 401, 'unknown username');
+    for (let i = 0; i < 2; i += 1) assert.equal((await call('POST', '/admin/login', { body: { password: 'wrong' } })).status, 401);
     assert.equal((await call('POST', '/admin/login', { body: { password: 'wrong' } })).status, 429);
     assert.equal((await call('POST', '/admin/login', { body: { password: 'Assam#Tea2027' } })).status, 429, 'locked even with the right password');
   });

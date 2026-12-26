@@ -1,8 +1,6 @@
-import { CAT } from '../../constants/categories';
 import { approveListing, deleteListing } from '../../store/actions/listings';
 import { approveJobSeeker, approveWelfare, deleteJobSeeker, deleteWelfareSubmission } from '../../store/actions/people';
 import { openModal } from '../../store/actions/ui';
-import { useCatKey } from '../../store/selectors';
 import { useStore } from '../../store/store';
 
 const EMPTY = 'col-span-full bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400';
@@ -15,7 +13,6 @@ export function GarmentTags({ item }) {
 
 export function PendingServicesPanel({ hidden }) {
   const listings = useStore((s) => s.listings);
-  const catKey = useCatKey();
   const pending = listings.filter((l) => l.status === 'pending');
   return (
     <div id="admin-panel-approvals" className={`${hidden ? 'hidden ' : ''}space-y-4`}>
@@ -30,7 +27,7 @@ export function PendingServicesPanel({ hidden }) {
                   <span className="bg-amber-500/20 text-amber-300 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">PENDING SERVICE</span>
                   <span className="text-xs font-bold text-slate-300">
                     {item.category}
-                    {catKey(item.category) === CAT.DOCTORS && item.subCategory ? ' • ' + item.subCategory : ''}
+                    {item.subCategory ? ' • ' + item.subCategory : ''}
                   </span>
                 </div>
                 <h4 className="apna-text-main text-base font-extrabold text-white">{item.name}</h4>
@@ -114,6 +111,13 @@ export function WelfarePanel({ hidden }) {
               </div>
               <h4 className="apna-text-main font-extrabold text-white text-base">{w.name} {w.bloodGroup ? `(${w.bloodGroup})` : ''}</h4>
               <p className="text-xs text-emerald-400 font-bold mt-0.5">📞 <a href={`tel:${w.phone}`}>{w.phone}</a> • 📍 {w.address}</p>
+              {w.type === 'donate_blood' && (
+                <p className="text-xs mt-1 flex flex-wrap gap-x-2">
+                  <span className={w.active === false ? 'text-amber-300 font-bold' : 'text-emerald-400 font-bold'}>{w.active === false ? '⏸️ Turned off by donor' : '🟢 Listed'}</span>
+                  {w.lastDonationDate && <span className="text-slate-300">Last donated: {w.lastDonationDate}</span>}
+                  <span className="text-slate-400 break-all">{w.ownerEmail ? '✉️ ' + w.ownerEmail : 'Registered without sign-in'}</span>
+                </p>
+              )}
               {w.extra && <p className="text-xs text-slate-300 mt-1"><strong>Info:</strong> {w.extra}</p>}
               {w.notes && <p className="text-xs text-slate-400 mt-1">{w.notes}</p>}
             </div>

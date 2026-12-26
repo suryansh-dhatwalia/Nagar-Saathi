@@ -3,7 +3,7 @@ import { getState, setState } from '../store';
 
 const MAX_LOG_ENTRIES = 1000;
 
-/** The activity log loaded from the server (admins only). Newest first: { t, a, d }. */
+/** The activity log loaded from the server (Super Admins only). Newest first: { t, a, d, u (who) }. */
 export const readActivityLog = () => getState().adminLog;
 
 /**
@@ -14,7 +14,7 @@ export const readActivityLog = () => getState().adminLog;
 export function logAdmin(action, detail) {
   const s = getState();
   if (!s.isAdminUnlocked) return;
-  const entry = { t: new Date().toISOString(), a: String(action).slice(0, 80), d: String(detail || '').slice(0, 240) };
+  const entry = { t: new Date().toISOString(), a: String(action).slice(0, 80), d: String(detail || '').slice(0, 240), u: (s.adminAccount && s.adminAccount.username) || '' };
   setState({ adminLog: [entry, ...s.adminLog].slice(0, MAX_LOG_ENTRIES) });
   api.post('/admin/log', { action: entry.a, detail: entry.d }).catch(() => {
     /* the log is best-effort; the action itself was saved separately */

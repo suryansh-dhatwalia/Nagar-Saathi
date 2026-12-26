@@ -21,7 +21,7 @@ function saveCategoryOverrides(overrides) {
 function commitCategories(categories, listings = getState().listings) {
   const s = getState();
   const names = new Set(categories.map((c) => c.name));
-  const directory = names.has(s.directory.category) ? s.directory : { ...s.directory, category: 'ALL', doctorSub: 'ALL' };
+  const directory = names.has(s.directory.category) ? s.directory : { ...s.directory, category: 'ALL', subCat: 'ALL' };
   setState({ categories, listings, directory });
   adminSync('listings', s.listings, listings);
 }

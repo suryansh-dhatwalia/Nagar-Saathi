@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import ListingCard from '../components/cards/ListingCard';
 import { CAT } from '../constants/categories';
-import { DIRECTORY_LOCALITIES, DOCTOR_SPECIALIZATIONS } from '../constants/content';
 import { trackAnalytics } from '../lib/analytics';
+import { inCity } from '../lib/city';
+import { subCategoriesOf } from '../lib/cms';
 import { shuffle } from '../lib/format';
 import { reshuffleDirectory, resetDirectoryFilters, setDirectoryFilters, openServiceModal } from '../store/actions/ui';
 import { useCatKey, useFeature } from '../store/selectors';
@@ -12,20 +13,24 @@ const SEARCH_TRACK_DELAY_MS = 900;
 
 function useFilteredListings() {
   const listings = useStore((s) => s.listings);
-  const { search, category, doctorSub, locality } = useStore((s) => s.directory);
+  const activeCity = useStore((s) => s.activeCity);
+  const { search, category, subCat, locality } = useStore((s) => s.directory);
   const shuffleSeed = useStore((s) => s.directoryShuffle);
   const catKey = useCatKey();
 
   return useMemo(() => {
     const searchVal = search.toLowerCase().trim();
     const selectedKey = catKey(category);
+    const ofCity = inCity(activeCity);
     const matches = listings.filter((item) => {
-      if (item.status !== 'approved') return false;
+      if (item.status !== 'approved' || !ofCity(item)) return false;
       const itemKey = catKey(item.category);
       const matchCat = selectedKey === 'ALL' || item.category === category;
-      const matchSub = selectedKey !== CAT.DOCTORS || doctorSub === 'ALL' || (itemKey === CAT.DOCTORS && item.subCategory === doctorSub);
-      const matchLoc = locality === 'ALL' || item.locality.toLowerCase().includes(locality.toLowerCase());
-      const subText = itemKey === CAT.DOCTORS ? item.subCategory || '' : '';
+      // Sub-category filter (Doctors' specialization, Garments' item type, ...). Older garment
+      // listings have only the "What do you sell?" ticks, which also count.
+      const matchSub = subCat === 'ALL' || item.subCategory === subCat || (item.garmentItems || []).includes(subCat);
+      const matchLoc = locality === 'ALL' || String(item.locality || '').toLowerCase().includes(locality.toLowerCase());
+      const subText = item.subCategory || '';
       const schoolText = `${item.schoolClasses || ''} ${item.playhouseAvailable || ''}`;
       const aliasText = itemKey === CAT.PHYSIO ? 'physio therapy' : '';
       const text = `${item.name} ${item.category} ${subText} ${schoolText} ${aliasText} ${item.locality} ${item.bio} ${(item.garmentItems || []).join(' ')}`.toLowerCase();
@@ -35,7 +40,7 @@ function useFilteredListings() {
     return shuffle(matches);
     // shuffleSeed is a deliberate dependency: bumping it reshuffles the same results.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listings, search, category, doctorSub, locality, catKey, shuffleSeed]);
+  }, [listings, activeCity, search, category, subCat, locality, catKey, shuffleSeed]);
 }
 
 export default function DirectoryView({ hidden }) {
@@ -45,7 +50,11 @@ export default function DirectoryView({ hidden }) {
   const mapsOn = useFeature('maps');
   const catKey = useCatKey();
   const filtered = useFilteredListings();
-  const isDoctors = catKey(directory.category) === CAT.DOCTORS;
+  const subCategories = useStore((s) => s.subCategories);
+  const localities = useStore((s) => s.localities[activeCity]) || [];
+  const selectedKey = catKey(directory.category);
+  const subOptions = directory.category === 'ALL' ? [] : subCategoriesOf(subCategories, selectedKey);
+  const isDoctors = selectedKey === CAT.DOCTORS;
   const searchTimer = useRef(null);
 
   useEffect(() => () => clearTimeout(searchTimer.current), []);
@@ -72,8 +81,8 @@ export default function DirectoryView({ hidden }) {
     <section id="view-directory" className={`${hidden ? 'hidden ' : ''}fade-in max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-7`}>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="apna-text-main text-xl sm:text-3xl font-extrabold text-white">🔍 Find Services & Professionals in Tinsukia</h1>
-          <p className="apna-text-sub text-xs sm:text-sm text-slate-400 mt-1">Filter across all categories, Doctor specializations, and Tinsukia localities.</p>
+          <h1 className="apna-text-main text-xl sm:text-3xl font-extrabold text-white">🔍 Find Services & Professionals in {activeCity}</h1>
+          <p className="apna-text-sub text-xs sm:text-sm text-slate-400 mt-1">Filter across all categories, Doctor specializations, and {activeCity} localities.</p>
         </div>
         <button onClick={openServiceModal} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl self-start md:self-auto shrink-0">
           ➕ Register Your Service
@@ -91,18 +100,19 @@ export default function DirectoryView({ hidden }) {
             <option key={cat.key} value={cat.name}>{`${cat.emoji} ${cat.name}`}</option>
           ))}
         </select>
-        <div id="dir-doctor-sub-wrapper" className={isDoctors ? '' : 'hidden'}>
-          <select id="dir-doctor-sub" value={directory.doctorSub} onChange={(e) => setDirectoryFilters({ doctorSub: e.target.value })} className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm font-medium text-slate-200 focus:outline-none focus:border-emerald-500">
-            <option value="ALL">All Doctor Specializations</option>
-            {DOCTOR_SPECIALIZATIONS.map((s) => (
+        <div id="dir-subcat-wrapper" className={subOptions.length ? '' : 'hidden'}>
+          <select id="dir-subcat" value={directory.subCat} onChange={(e) => setDirectoryFilters({ subCat: e.target.value })} className="apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm font-medium text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="ALL">{isDoctors ? 'All Doctor Specializations' : 'All Types'}</option>
+            {subOptions.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
         </div>
         <select id="dir-locality" value={directory.locality} onChange={(e) => setDirectoryFilters({ locality: e.target.value })} className="apna-input px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm font-medium text-slate-200 focus:outline-none focus:border-emerald-500">
-          <option value="ALL">All Tinsukia Localities</option>
-          {DIRECTORY_LOCALITIES.map((l) => (
-            <option key={l.value} value={l.value}>{l.label}</option>
+          <option value="ALL">All {activeCity} Localities</option>
+          {/* Each city's areas are set in Admin → Cities & Localities. */}
+          {localities.map((l) => (
+            <option key={l} value={l}>{l}</option>
           ))}
         </select>
       </div>

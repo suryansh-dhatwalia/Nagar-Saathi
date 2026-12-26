@@ -69,6 +69,66 @@ Resources:
             NoncurrentVersionExpiration:
               NoncurrentDays: 30
 
+  # Private bucket for the API's automatic daily backups (BACKUP_S3_BUCKET). Files older
+  # than 35 days are deleted by S3 itself.
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldBackups
+            Status: Enabled
+            Prefix: backups/
+            ExpirationInDays: 35
+
+  BackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BackupBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyUnencryptedTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt BackupBucket.Arn
+              - !Sub '${BackupBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # Attach this to the Elastic Beanstalk instance role (aws-elasticbeanstalk-ec2-role) so the
+  # API can write, read and delete only its own backup files.
+  BackupAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: NagarSaathi API - automatic backups in the private backup bucket only
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:GetObject
+              - s3:DeleteObject
+            Resource: !Sub '${BackupBucket.Arn}/backups/*'
+
   OriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -86,10 +146,10 @@ Resources:
       Name: !Sub '${AWS::StackName}-clean-urls'
       AutoPublish: true
       FunctionConfig:
-        Comment: Serve /privacy and /terms without .html
+        Comment: Serve /privacy and /terms without .html, and /admin from the app
         Runtime: cloudfront-js-2.0
       FunctionCode: |
-        var PAGES = { '/privacy': '/privacy.html', '/privacy/': '/privacy.html', '/terms': '/terms.html', '/terms/': '/terms.html' };
+        var PAGES = { '/privacy': '/privacy.html', '/privacy/': '/privacy.html', '/terms': '/terms.html', '/terms/': '/terms.html', '/admin': '/index.html', '/admin/': '/index.html' };
         var CLEAN = { '/privacy.html': '/privacy', '/terms.html': '/terms' };
         function handler(event) {
           var request = event.request;
@@ -216,3 +276,9 @@ Outputs:
   CloudFrontDomain:
     Description: Point your domain's CNAME (or Route 53 alias) record at this.
     Value: !GetAtt Distribution.DomainName
+  BackupBucketName:
+    Description: Put this in the API's BACKUP_S3_BUCKET environment property.
+    Value: !Ref BackupBucket
+  BackupPolicyArn:
+    Description: Attach this policy to the Elastic Beanstalk instance role (aws-elasticbeanstalk-ec2-role).
+    Value: !Ref BackupAccessPolicy

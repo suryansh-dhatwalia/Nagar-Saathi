@@ -28,12 +28,19 @@ if (process.env.STATIC_DIR) {
   app.use((req, res) => res.sendFile(resolve(dir, 'index.html')));
 }
 
+// Automatic daily backup (see src/autoBackup.js).
+const stopBackups = config.autoBackup ? app.locals.backups.schedule() : () => {};
+if (config.production && !config.backupBucket) {
+  console.warn('Warning: BACKUP_S3_BUCKET is not set, so automatic backups are kept in the database only (see DEPLOY.md).');
+}
+
 const server = app.listen(config.port, () => {
   console.log(`NagarSaathi API on http://localhost:${config.port}/api (database: ${db.kind === 'pglite' ? 'local PGlite in ' + LOCAL_DATA_DIR : 'PostgreSQL'})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
+    stopBackups();
     server.close(() => db.close().finally(() => process.exit(0)));
   });
 }

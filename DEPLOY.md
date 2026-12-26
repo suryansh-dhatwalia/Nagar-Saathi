@@ -40,7 +40,7 @@ npm install
 npm run dev
 ```
 
-Open the website, go to **Admin**, and create the admin password (first-time setup is
+Open the website at **/admin** (e.g. http://localhost:5173/admin; there is no Admin link on the site), and create the admin password (first-time setup is
 allowed in development without a setup code).
 
 Tests: `cd backend && npm test`
@@ -115,6 +115,7 @@ certificate against Amazon's RDS certificates, which ship in `backend/certs/`. D
    | `ORIGIN_SECRET` | another random value made the same way (also used in step 2.4) |
    | `GOOGLE_CLIENT_ID` | your Google OAuth Web Client ID |
    | `ADMIN_SETUP_CODE` | output of `node -e "console.log(require('crypto').randomBytes(12).toString('hex'))"` (**temporary**, see 2.5) |
+   | `BACKUP_S3_BUCKET` | added in step 2.4b (automatic backups to S3) |
 
    If the database password contains special characters such as `@ : / ?`, URL-encode them.
    The server refuses to start in production without `DATABASE_URL` and a strong
@@ -149,13 +150,43 @@ Then add a CNAME from `www` to the stack's `CloudFrontDomain` output.
 `https://api.nagarsaathi.in/api/...` directly is refused with 403 (except `/api/health`),
 because only CloudFront knows `ORIGIN_SECRET`.
 
+### 2.4b Automatic backups to S3
+
+The stack from 2.4 also made a private backup bucket and a policy that allows only it.
+
+```bash
+aws cloudformation describe-stacks --region ap-south-1 --stack-name nagarsaathi \
+  --query "Stacks[0].Outputs[?OutputKey=='BackupBucketName' || OutputKey=='BackupPolicyArn'].[OutputKey,OutputValue]" --output table
+```
+
+1. **IAM → Roles → `aws-elasticbeanstalk-ec2-role` → Add permissions → Attach policies**:
+   attach the policy whose ARN is `BackupPolicyArn`.
+2. **Elastic Beanstalk → Configuration → Environment properties**: add
+   `BACKUP_S3_BUCKET` = the `BackupBucketName` value. Apply.
+3. In the admin panel → **Backups**, click **Make a backup now**. The list should show it,
+   and “Stored in” should say **Amazon S3**.
+
+The server then makes a backup by itself once a day and keeps the newest 14
+(`BACKUP_KEEP`); S3 deletes any file older than 35 days. Without `BACKUP_S3_BUCKET` the daily
+backups are kept in the database instead (a warning is printed at start-up).
+
 ### 2.5 Create the admin password, then remove the setup code
 
-Open the live site → **Admin**. The first-time setup screen asks for the **setup code**: type
+Open `https://<your-domain>/admin`. The first-time setup screen asks for the **setup code**: type
 the `ADMIN_SETUP_CODE` from step 2.3, then choose the admin password. Without the code nobody
 can create the admin account, and once an admin exists setup is closed for good. Then, in
 Elastic Beanstalk, **delete the `ADMIN_SETUP_CODE` property**. From then on, the password can
-only be changed from the Security tab while logged in.
+only be changed from **My Password** while logged in.
+
+This first account is the **Super Admin** with the username **admin**. Add more people in
+**Admin → Admin Accounts**: each gets their own username and password and a role:
+
+- **Super Admin:** everything.
+- **News Admin:** only News (drafts and publishing), Homepage Headlines and News Tags. The
+  server refuses everything else for this role (approvals, users, settings, backups, logs).
+
+Turning an account off, changing its role or resetting its password logs that person out at
+once. The Activity Log shows which account made each change.
 
 Forgot the password? Add a new `ADMIN_SETUP_CODE`, clear the table with
 `DELETE FROM admin_users;` (from a PostgreSQL client that can reach RDS), set a new
@@ -207,10 +238,17 @@ origins (2.6). Without a custom website domain you can leave `DomainName` and
 
 ## 5. Backups
 
-- **Automatic:** RDS keeps daily backups for 7 days and can restore to any minute in that
-  window (RDS → your database → Actions → Restore to point in time).
-- **Manual:** Admin → Backup → Download Full Backup saves every table as one JSON file. Keep
-  copies off AWS (Google Drive). Restore From File replaces the live data, so download a
+There are three layers:
+
+- **Daily website backups (Admin → Backups):** the API makes a full backup file every day
+  (S3 after step 2.4b, else the database) and keeps the newest 14. Each can be downloaded or
+  restored from the admin panel, which is the quickest way to undo a mistake. **Make a backup
+  now** makes one at once (do it before big changes).
+- **Database snapshots:** RDS keeps daily backups for 7 days and can restore to any minute in
+  that window (RDS → your database → Actions → Restore to point in time). This covers the
+  whole database, for example after a server fault.
+- **Your own copy:** Admin → Backups → **Download Full Backup** saves every table as one JSON
+  file. Keep copies off AWS (e.g. Google Drive). Restoring replaces the live data, so make a
   fresh backup first.
 
 ## 6. Good to know

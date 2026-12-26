@@ -1,3 +1,4 @@
+import { inCity } from '../lib/city';
 import { useState } from 'react';
 import JobSeekerCard from '../components/cards/JobSeekerCard';
 import { JOB_FILTER_QUALIFICATIONS } from '../constants/content';
@@ -8,6 +9,7 @@ const SELECT_CLASS = 'apna-input px-3.5 py-2 bg-darkcard border border-darkborde
 
 export default function JobsView({ hidden }) {
   const jobSeekers = useStore((s) => s.jobSeekers);
+  const activeCity = useStore((s) => s.activeCity);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
   const [dl, setDl] = useState('ALL');
@@ -15,7 +17,7 @@ export default function JobsView({ hidden }) {
   const searchVal = search.toLowerCase().trim();
 
   const filtered = jobSeekers.filter((js) => {
-    if (js.status !== 'approved') return false;
+    if (js.status !== 'approved' || !inCity(activeCity)(js)) return false;
     const matchStatus = status === 'ALL' || (status === 'Idle' && !js.doingJobNow) || (status === 'Employed' && js.doingJobNow);
     const matchDl = dl === 'ALL' || js.drivingLicence === dl;
     const matchQual = qual === 'ALL' || js.qualification === qual;
@@ -28,7 +30,7 @@ export default function JobsView({ hidden }) {
       <div className="apna-surface bg-darksurface rounded-2xl border border-amber-500/30 p-6 mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <span className="bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[11px] font-extrabold px-3 py-0.5 rounded-full uppercase">Independent Candidate Portal</span>
-          <h1 className="apna-text-main text-xl sm:text-3xl font-extrabold text-white mt-2">👥 Hire Staff — Registered Job Seekers in Tinsukia</h1>
+          <h1 className="apna-text-main text-xl sm:text-3xl font-extrabold text-white mt-2">👥 Hire Staff — Registered Job Seekers in {activeCity}</h1>
           <p className="apna-text-sub text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
             Browse all registered profiles of people who need a job. Filter candidates by qualification, driving licence, languages known, experience, and current employment status (Idle vs Doing Job Now).
           </p>

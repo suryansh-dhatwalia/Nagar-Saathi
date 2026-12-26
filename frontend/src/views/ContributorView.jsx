@@ -49,6 +49,7 @@ function Leaderboard() {
 export default function ContributorView({ hidden }) {
   const contributors = useStore((s) => s.contributors);
   const handle = useStore((s) => s.currentContributorHandle);
+  const activeCity = useStore((s) => s.activeCity);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -104,7 +105,7 @@ export default function ContributorView({ hidden }) {
               <input type="tel" id="contrib-phone" required placeholder="e.g. 9854012345" className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-cyan-500" />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1">Your Area / Locality in Tinsukia *</label>{' '}
+              <label className="block text-xs font-bold text-slate-300 mb-1">Your Area / Locality in {activeCity} *</label>{' '}
               <input type="text" id="contrib-area" required placeholder="e.g. Thana Chariali, Hijuguri" className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-cyan-500" />
             </div>
             <button type="submit" className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold py-3 rounded-xl text-sm transition">

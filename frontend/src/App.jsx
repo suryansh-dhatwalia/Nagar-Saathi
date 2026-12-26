@@ -2,11 +2,13 @@ import Toaster from './components/common/Toaster';
 import Footer from './components/layout/Footer';
 import Header from './components/layout/Header';
 import TopBar from './components/layout/TopBar';
+import AnnouncementBar from './components/layout/AnnouncementBar';
 import AdvertiseModal from './components/modals/AdvertiseModal';
 import { AdDurationModal, AdminEditModal, CategoryDeleteModal, ContributorRequiredModal, ThankYouModal } from './components/modals/AdminDialogs';
 import JobSeekerModal from './components/modals/JobSeekerModal';
 import LegalModal from './components/modals/LegalModal';
 import LoginModal from './components/modals/LoginModal';
+import DeleteAccountModal from './components/modals/DeleteAccountModal';
 import MarketDetailModal from './components/modals/MarketDetailModal';
 import ProfileModal from './components/modals/ProfileModal';
 import SellModal from './components/modals/SellModal';
@@ -49,6 +51,7 @@ export default function App() {
   return (
     <>
       <Toaster />
+      <AnnouncementBar />
       <TopBar />
       <Header />
       <div className="border-b border-dashed border-slate-700/80"></div>
@@ -65,6 +68,7 @@ export default function App() {
       <SellModal />
       <MarketDetailModal />
       <LoginModal />
+      <DeleteAccountModal />
       <WelfareModal />
       <LegalModal />
       <AdminEditModal />

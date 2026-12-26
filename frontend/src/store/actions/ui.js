@@ -1,5 +1,5 @@
-import { CAT } from '../../constants/categories';
-import { categoryKey } from '../../lib/categories';
+import { cityNewsOf } from '../../lib/city';
+import { DEFAULT_CITY } from '../../lib/city';
 import { trackAnalytics } from '../../lib/analytics';
 import { isProfileAd, adIsActive } from '../../lib/ads';
 import { DIRECTORY_FILTERS_RESET } from '../initialState';
@@ -64,7 +64,18 @@ export function switchTab(tabName, subFilter = null) {
   if (tabName === 'directory') patch.directoryShuffle = getState().directoryShuffle + 1;
   if (tabName === 'cityguide' && subFilter) patch.cityGuideFilter = subFilter;
   setState(patch);
+  syncAdminAddress(tabName);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/** The admin panel has no link on the public site: it opens only at /admin. */
+export const ADMIN_PATH = '/admin';
+export const isAdminAddress = () => typeof window !== 'undefined' && /^\/admin\/?$/.test(window.location.pathname);
+
+function syncAdminAddress(tabName) {
+  if (typeof window === 'undefined') return;
+  if (tabName === 'admin' && !isAdminAddress()) window.history.pushState(null, '', ADMIN_PATH);
+  else if (tabName !== 'admin' && isAdminAddress()) window.history.pushState(null, '', '/' + window.location.hash);
 }
 
 export function switchAdminSubTab(subTab) {
@@ -78,7 +89,7 @@ export function openAdminAt(subTab) {
 }
 
 export function switchActiveCity(cityName) {
-  setState({ activeCity: cityName || 'Tinsukia' });
+  setState({ activeCity: cityName || DEFAULT_CITY });
   showToast(`Active location set to ${getState().activeCity}`, 'info');
 }
 
@@ -87,9 +98,10 @@ export function toggleTheme() {
 }
 
 export function cycleNewsBanner() {
-  const { newsItems, newsBannerIndex } = getState();
-  if (newsItems.length === 0) return;
-  setState({ newsBannerIndex: (newsBannerIndex + 1) % newsItems.length });
+  const { newsItems, newsBannerIndex, activeCity } = getState();
+  const count = cityNewsOf(newsItems, activeCity).length;
+  if (count === 0) return;
+  setState({ newsBannerIndex: (newsBannerIndex + 1) % count });
 }
 
 // ---------- Directory ----------
@@ -97,8 +109,9 @@ export function cycleNewsBanner() {
 export function setDirectoryFilters(patch) {
   const s = getState();
   const next = { ...s.directory, ...patch };
-  // The specialization filter is Doctors-only.
-  if (categoryKey(s.categories, next.category) !== CAT.DOCTORS) next.doctorSub = 'ALL';
+  // The sub-category filter belongs to one category: changing category clears it.
+  if (patch.category !== undefined && patch.category !== s.directory.category) next.subCat = 'ALL';
+  if (next.category === 'ALL') next.subCat = 'ALL';
   setState({ directory: next, directoryShuffle: s.directoryShuffle + 1 });
 }
 

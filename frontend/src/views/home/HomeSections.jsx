@@ -1,3 +1,4 @@
+import { inCity, cityNewsOf } from '../../lib/city';
 import { useMemo } from 'react';
 import JobSeekerCard from '../../components/cards/JobSeekerCard';
 import ListingCard from '../../components/cards/ListingCard';
@@ -9,7 +10,6 @@ import { liveMarketItems } from '../../store/actions/market';
 import { filterByCategory, openServiceModal } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
-const byCity = (city) => (x) => !x.city || x.city === city;
 
 /** Emergency pills in the red strip; the built-in Police/Fire/Ambulance pills until contacts exist. */
 export function EmergencyPills() {
@@ -85,7 +85,7 @@ function EmptyNote({ children }) {
 export function HomeJobSeekers() {
   const jobSeekers = useStore((s) => s.jobSeekers);
   const activeCity = useStore((s) => s.activeCity);
-  const approved = jobSeekers.filter((j) => j.status === 'approved' && byCity(activeCity)(j)).slice(0, 3);
+  const approved = jobSeekers.filter((j) => j.status === 'approved' && inCity(activeCity)(j)).slice(0, 3);
   if (approved.length === 0) {
     return (
       <EmptyNote>
@@ -99,7 +99,7 @@ export function HomeJobSeekers() {
 export function HomeNews() {
   const newsItems = useStore((s) => s.newsItems);
   const activeCity = useStore((s) => s.activeCity);
-  const cityNews = newsItems.filter(byCity(activeCity)).slice(0, 3);
+  const cityNews = cityNewsOf(newsItems, activeCity).slice(0, 3);
   if (cityNews.length === 0) {
     return <EmptyNote>No news links added for {activeCity} yet. Admin can add news links from the Admin Panel.</EmptyNote>;
   }
@@ -109,7 +109,7 @@ export function HomeNews() {
 export function HomeCentres() {
   const centres = useStore((s) => s.serviceCentres);
   const activeCity = useStore((s) => s.activeCity);
-  const cityCentres = centres.filter(byCity(activeCity)).slice(0, 4);
+  const cityCentres = centres.filter(inCity(activeCity)).slice(0, 4);
   if (cityCentres.length === 0) {
     return <EmptyNote>No authorised service centres added for {activeCity} yet. Admin can add official brand centres in Admin Panel.</EmptyNote>;
   }
@@ -121,7 +121,7 @@ export function HomeFeatured() {
   const listings = useStore((s) => s.listings);
   const activeCity = useStore((s) => s.activeCity);
   const featured = useMemo(
-    () => shuffle(listings.filter((l) => l.status === 'approved' && byCity(activeCity)(l))).slice(0, 6),
+    () => shuffle(listings.filter((l) => l.status === 'approved' && inCity(activeCity)(l))).slice(0, 6),
     [listings, activeCity],
   );
   if (featured.length === 0) {

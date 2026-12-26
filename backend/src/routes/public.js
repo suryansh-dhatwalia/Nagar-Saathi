@@ -1,6 +1,7 @@
 import { cleanEvent } from '../backup.js';
 import { HttpError, JOB_SEEKER_FIELDS, publicView, LISTING_FIELDS, WELFARE_FIELDS } from '../collections.js';
-import { body, formFields, httpUrl, idOr, makeId, photoList, required, str, todayDisplayDate } from '../util.js';
+import { ROLE_NAMES, permissionsOf } from '../permissions.js';
+import { body, donationDate, formFields, httpUrl, idOr, makeId, photoList, required, str, todayDisplayDate } from '../util.js';
 
 const WELFARE_LABELS = { donate_blood: '🩸 Blood Donor', need_blood: '🆘 Urgent Blood Request', need_help: '🆘 Help Request' };
 const MINUTE = 60 * 1000;
@@ -23,6 +24,10 @@ export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientI
     const { rows } = await repo.query('SELECT count(*)::int AS n FROM admin_users');
     data.meta = {
       admin: viewer.admin,
+      // The signed-in admin account (the panel shows only what this role may use).
+      adminAccount: viewer.admin
+        ? { username: viewer.username, name: viewer.adminName, role: viewer.role, roleName: ROLE_NAMES[viewer.role] || viewer.role, permissions: permissionsOf(viewer) }
+        : null,
       // Who the session cookie belongs to (the page cannot read the cookie itself).
       user: viewer.email ? { email: viewer.email, name: viewer.name, picture: viewer.picture } : null,
       adminPasswordSet: rows[0].n > 0,
@@ -78,6 +83,16 @@ export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientI
     const input = body(req);
     const type = input.type;
     if (!WELFARE_LABELS[type]) throw new HttpError(400, 'Unknown form type.');
+    // Donors sign in with Google, so only they can later turn their profile off or update it.
+    let ownerEmail = '';
+    if (type === 'donate_blood') {
+      const viewer = await viewerOf(req);
+      if (!viewer.email) throw new HttpError(401, 'Please sign in with Google to register as a blood donor.', 'login_required');
+      if (req.get('x-ns-client') !== 'web') throw new HttpError(403, 'Request refused.');
+      const { rows } = await repo.query("SELECT 1 FROM welfare_submissions WHERE owner_email = $1 AND type = 'donate_blood'", [viewer.email]);
+      if (rows.length) throw new HttpError(409, 'You already have a blood donor profile. Update it from “My donor profile”.');
+      ownerEmail = viewer.email;
+    }
     const record = {
       ...formFields(input, WELFARE_FIELDS),
       id: idOr(input.id, 'wf'),
@@ -89,6 +104,8 @@ export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientI
       // Donors appear at once (as before); help and blood requests wait for the admin.
       approved: type === 'donate_blood',
       active: true,
+      lastDonationDate: type === 'donate_blood' ? donationDate(input.lastDonationDate) : null,
+      ownerEmail,
       date: todayDisplayDate(),
     };
     res.status(201).json(await insertNew('welfareSubmissions', record, 'Public: blood/help form submitted'));

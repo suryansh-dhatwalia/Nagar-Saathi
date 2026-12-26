@@ -22,8 +22,8 @@ export default function ListingCard({ item }) {
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{item.category}</span>
-            {key === CAT.DOCTORS && item.subCategory && (
-              <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">{item.subCategory}</span>
+            {item.subCategory && (
+              <span className={`listing-subcat text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border ${key === CAT.DOCTORS ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-violet-500/20 text-violet-300 border-violet-500/30'}`}>{item.subCategory}</span>
             )}
             {key === CAT.SCHOOLS && item.schoolClasses && (
               <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30">

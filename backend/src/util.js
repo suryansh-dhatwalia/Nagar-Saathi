@@ -51,3 +51,18 @@ export const httpUrl = (value) => {
   const text = str(value, 1000);
   return /^https?:\/\/[^\s]+$/i.test(text) ? text : '';
 };
+
+/**
+ * A last blood donation date: '' / null clears it; otherwise a real YYYY-MM-DD date that is
+ * not in the future (one day of slack for time zones) and not before 1950.
+ */
+export function donationDate(value) {
+  if (value == null || value === '') return null;
+  const text = String(value);
+  const date = new Date(text + 'T00:00:00Z');
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+  if (!ok || text < '1950-01-01' || date.getTime() > Date.now() + 86400000) {
+    throw new HttpError(400, 'Enter a valid last donation date (not in the future).');
+  }
+  return text;
+}

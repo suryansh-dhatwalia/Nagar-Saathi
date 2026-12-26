@@ -69,6 +69,7 @@ export function MarketAdminPanel({ hidden }) {
 const EMPTY_PASSWORDS = { current: '', next: '', confirm: '' };
 
 export function SecurityPanel({ hidden }) {
+  const account = useStore((s) => s.adminAccount);
   const [values, setValues] = useState(EMPTY_PASSWORDS);
   const [busy, setBusy] = useState(false);
   const field = (name) => ({ value: values[name], onChange: (e) => setValues({ ...values, [name]: e.target.value }) });
@@ -83,8 +84,8 @@ export function SecurityPanel({ hidden }) {
   return (
     <div id="admin-panel-security" className={`${hidden ? 'hidden ' : ''}space-y-4`}>
       <div className="apna-surface bg-darksurface border border-emerald-500/40 rounded-2xl p-4 sm:p-5 max-w-lg">
-        <h3 className="apna-text-main text-base font-extrabold text-white">🔐 Change Admin Password</h3>
-        <p id="sec-status" className="text-xs text-slate-400 mt-1">✅ Admin password is set (checked by the server).</p>
+        <h3 className="apna-text-main text-base font-extrabold text-white">🔐 Change My Password</h3>
+        <p id="sec-status" className="text-xs text-slate-400 mt-1">Changes the password of the account you are logged in with{account ? ` (@${account.username})` : ''}. Your other sessions are logged out.</p>
         <div className="space-y-2 mt-3">
           <input id="sec-current" type="password" autoComplete="current-password" placeholder="Current password" className={INPUT} {...field('current')} />{' '}
           <input id="sec-new" type="password" autoComplete="new-password" placeholder="New password (min 8 characters)" className={INPUT} {...field('next')} />{' '}
@@ -103,14 +104,14 @@ export function ActivityPanel({ hidden }) {
   const log = useStore((s) => s.adminLog);
   const [filter, setFilter] = useState('');
   const q = filter.toLowerCase().trim();
-  const rows = hidden ? [] : log.filter((r) => !q || (r.a + ' ' + r.d).toLowerCase().includes(q)).slice(0, 400);
+  const rows = hidden ? [] : log.filter((r) => !q || (r.a + ' ' + r.d + ' ' + (r.u || '')).toLowerCase().includes(q)).slice(0, 400);
 
   return (
     <div id="admin-panel-activity" className={`${hidden ? 'hidden ' : ''}space-y-3`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="apna-text-main text-base font-extrabold text-white">📜 Activity Log</h3>
-          <p className="apna-text-sub text-xs text-slate-400">Every admin action and public form submission is recorded here (latest 1000).</p>
+          <p className="apna-text-sub text-xs text-slate-400">Every admin action (with the admin account that did it) and public form submission is recorded here (latest 1000).</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input id="act-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="🔍 Filter…" className="apna-input px-3 py-2 bg-darkcard border border-darkborder rounded-xl text-xs text-white" />{' '}
@@ -124,6 +125,7 @@ export function ActivityPanel({ hidden }) {
               <div key={`${r.t}-${i}`} className="px-4 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 <span className="text-[11px] text-slate-500 shrink-0 w-36">{new Date(r.t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                 <span className={`text-xs font-bold ${actionColor(r.a)}`}>{r.a}</span>
+                {r.u && <span className="text-[11px] font-bold text-sky-300">@{r.u}</span>}
                 <span className="text-xs text-slate-300 break-words min-w-0">{r.d}</span>
               </div>
             ))

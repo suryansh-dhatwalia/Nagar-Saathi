@@ -75,6 +75,7 @@ async function sendMarketItem(form, photos) {
     photos: photos.slice(0, MAX_MARKET_PHOTOS),
     email: user.email,
     seller: user.name,
+    city: s.activeCity,
     status: 'pending',
     created: Date.now(),
   };

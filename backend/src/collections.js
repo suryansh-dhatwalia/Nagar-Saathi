@@ -95,6 +95,7 @@ export const COLLECTIONS = {
       approved: o.type === 'donate_blood' ? o.approved !== false : o.approved === true,
       active: o.active !== false,
       last_donation_date: isoDateOrNull(o.lastDonationDate),
+      owner_email: text(o.ownerEmail).toLowerCase(),
     }),
     order: 'created_at DESC',
     // Matches the home page: consenting donors, and approved help requests. Urgent blood
@@ -102,6 +103,9 @@ export const COLLECTIONS = {
     publicWhere: "active AND ((type = 'donate_blood' AND consent AND approved) OR (type = 'need_help' AND approved))",
     // A donor's age and notes (`extra`, `notes`) stay private; help requests show what is needed.
     publicFields: (o) => (o.type === 'need_help' ? WELFARE_FIELDS : WELFARE_PUBLIC),
+    // A signed-in donor also gets their own profile back, even when turned off, to manage it.
+    ownerColumn: 'owner_email',
+    ownerField: 'ownerEmail',
     maxBytes: 200 * KB,
   },
   emergencyContacts: {
@@ -120,10 +124,12 @@ export const COLLECTIONS = {
   },
   newsItems: {
     table: 'news_items',
-    columns: (o) => ({ city: text(o.city), title: text(o.title) || '—', tag: text(o.tag, 80) }),
+    columns: (o) => ({ city: text(o.city), title: text(o.title) || '—', tag: text(o.tag, 80), published: o.published !== false }),
     order: 'created_at DESC',
-    publicWhere: 'true',
-    maxBytes: 100 * KB,
+    // Drafts are seen only in the admin panel.
+    publicWhere: 'published',
+    publicFields: ['id', 'city', 'title', 'source', 'tag', 'url', 'summary', 'date', 'image', 'published'],
+    maxBytes: 600 * KB,
   },
   ads: {
     table: 'ads',
@@ -222,7 +228,7 @@ export const COLLECTIONS = {
     // Signed-in sellers also see their own pending/rejected items.
     ownerColumn: 'seller_email',
     ownerField: 'email',
-    publicFields: ['id', 'name', 'price', 'contact', 'details', 'photos', 'email', 'seller', 'status', 'created'],
+    publicFields: ['id', 'name', 'price', 'contact', 'details', 'photos', 'email', 'seller', 'city', 'status', 'created'],
     redact: (o) => ({ ...o, email: maskEmail(o.email) }),
     maxBytes: 4 * MB,
   },
@@ -245,9 +251,23 @@ export function publicReview(review, viewer) {
   return viewer.email && viewer.email === review.userEmail ? allowed : { ...allowed, userEmail: maskEmail(review.userEmail) };
 }
 
-/** Settings anyone may read; the rest are admin only. */
-export const PUBLIC_SETTINGS = ['adPricing', 'features', 'categoryOverrides', 'garmentOptions', 'mistriContact', 'googleClientId'];
-export const ADMIN_SETTINGS = [...PUBLIC_SETTINGS, 'lastBackupAt'];
+/**
+ * Settings anyone may read; the rest are admin only. The CMS ones:
+ *   siteContent   → name, tagline, logo, contacts, footer, social links, announcement, SEO
+ *   cities        → the city picker [{ value, label, live }]
+ *   localities    → { city: [area names] } for the Find Services filter
+ *   cityGuide     → famous places, markets and offices [{ id, city, type, badge, title, ... }]
+ *   newsTags, centreCategories, forumCategories, quickSearches → editable lists
+ *   subCategories → { category key: [sub-categories] } (Doctors, Readymade Garments, ...)
+ */
+export const PUBLIC_SETTINGS = [
+  'adPricing', 'features', 'categoryOverrides', 'garmentOptions', 'mistriContact', 'googleClientId',
+  'siteContent', 'cities', 'localities', 'cityGuide', 'newsTags', 'centreCategories', 'forumCategories', 'quickSearches', 'subCategories',
+];
+export const ADMIN_SETTINGS = [...PUBLIC_SETTINGS, 'lastBackupAt', 'lastAutoBackupAt'];
+/** Largest value per setting (bytes). The logo lives in siteContent; the rest are small. */
+export const SETTING_MAX_BYTES = { siteContent: 900 * KB, cityGuide: 600 * KB };
+export const DEFAULT_SETTING_MAX_BYTES = 200 * KB;
 
 /** Best guess of when a record was created: its own timestamp, or the time inside its id. */
 export function createdAtOf(record) {
@@ -273,8 +293,10 @@ export function cleanRecord(name, record) {
 }
 
 export class HttpError extends Error {
-  constructor(status, message) {
+  /** `code` (optional) lets the website react, e.g. 'login_required' opens the sign-in box. */
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }

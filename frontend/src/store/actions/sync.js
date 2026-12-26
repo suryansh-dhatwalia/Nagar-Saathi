@@ -1,7 +1,7 @@
-import { DEFAULT_GARMENT_OPTIONS } from '../../constants/categories';
 import { DEFAULT_AD_PRICING, FEATURE_DEFAULTS } from '../../constants/content';
 import { api, setAdminToken } from '../../lib/api';
 import { buildCategories } from '../../lib/categories';
+import { cmsFromSettings } from '../../lib/cms';
 import { DEFAULT_GOOGLE_CLIENT_ID } from '../../lib/config';
 import { getState, setState } from '../store';
 import { showToast } from './toast';
@@ -53,13 +53,16 @@ function applyData(data) {
     settings: { ...FEATURE_DEFAULTS, ...(settings.features || {}) },
     categoryOverrides: overrides,
     categories,
-    garmentOptions: Array.isArray(settings.garmentOptions) ? settings.garmentOptions : DEFAULT_GARMENT_OPTIONS,
+    // CMS: site content, cities, localities, city guide, editable lists, sub-categories.
+    ...cmsFromSettings(settings),
+    adminAccount: (data.meta && data.meta.adminAccount) || null,
     mistriContact: settings.mistriContact || {},
     googleClientId: String((data.meta && data.meta.googleClientId) || settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim(),
     lastBackupAt: settings.lastBackupAt || null,
+    lastAutoBackupAt: settings.lastAutoBackupAt || null,
     adminLog: arr(data.adminLog),
     serverMeta: data.meta || s.serverMeta,
-    directory: names.has(s.directory.category) || s.directory.category === 'ALL' ? s.directory : { ...s.directory, category: 'ALL', doctorSub: 'ALL' },
+    directory: names.has(s.directory.category) || s.directory.category === 'ALL' ? s.directory : { ...s.directory, category: 'ALL', subCat: 'ALL' },
     dataStatus: 'ready',
     dataVersion: s.dataVersion + 1,
   });

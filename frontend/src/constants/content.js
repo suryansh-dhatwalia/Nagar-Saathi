@@ -192,10 +192,12 @@ export const FEATURE_NAMES = { community: 'Community Forum', maps: 'Google Maps 
 /** Every top-level page the app can show. */
 export const TABS = ['home', 'directory', 'community', 'centres', 'jobs', 'news', 'cityguide', 'contributor', 'admin', 'market'];
 
+/** Admin panel sections (see SECTIONS in views/admin/AdminView.jsx for names and roles). */
 export const ADMIN_SUBTABS = [
-  'approvals', 'pending-jobs', 'ads', 'welfare', 'emergency', 'centres', 'news', 'live', 'inquiries', 'contributors',
-  'analytics', 'categories', 'backup', 'highlights', 'market', 'security', 'activity', 'reviews', 'suggestions',
-  'testimonials', 'controls',
+  'dashboard', 'approvals', 'pending-jobs', 'welfare', 'market', 'contributors', 'news', 'highlights', 'newstags',
+  'testimonials', 'emergency', 'live', 'categories', 'subcategories', 'centres', 'sitecontent', 'cities', 'cityguide',
+  'lists', 'controls', 'ads', 'inquiries', 'reviews', 'suggestions', 'users', 'accounts', 'security', 'analytics',
+  'activity', 'backup',
 ];
 
 export const ADMIN_IDLE_LIMIT_MS = 30 * 60 * 1000;

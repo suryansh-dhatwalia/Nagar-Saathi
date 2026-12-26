@@ -84,6 +84,12 @@ export function loadConfig(overrides = {}) {
     /** If set, every request must carry X-Origin-Secret with this value (CloudFront adds it),
      *  so the API cannot be called directly, bypassing CloudFront. */
     originSecret: env.ORIGIN_SECRET || '',
+    /** Automatic daily backups. With BACKUP_S3_BUCKET they go to that private bucket; else to the database. */
+    autoBackup: env.AUTO_BACKUP !== 'false',
+    backupBucket: (env.BACKUP_S3_BUCKET || '').trim(),
+    backupPrefix: env.BACKUP_S3_PREFIX || 'backups/',
+    backupKeep: Number(env.BACKUP_KEEP) || 14,
+    awsRegion: env.AWS_REGION || env.AWS_DEFAULT_REGION || '',
     ...overrides,
   };
 }

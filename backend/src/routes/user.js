@@ -1,7 +1,10 @@
+import { accountSummary, deleteAccount, describeCounts } from '../accounts.js';
 import { HttpError } from '../collections.js';
-import { body, idOr, photoList, required, str, todayDisplayDate } from '../util.js';
+import { body, donationDate, idOr, photoList, required, str, todayDisplayDate } from '../util.js';
 
 const MAX_MARKET_ITEMS_PER_SELLER = 10;
+/** Deleting the account needs a Google sign-in this recent (the email is verified again). */
+export const DELETE_SIGNIN_MINUTES = 15;
 
 /** Routes for citizens signed in with Google (their email is verified on the server). */
 export function userRoutes(api, { repo, sessions, verifyGoogle, googleClientId, viewerOf, requireUser, limit }) {
@@ -26,6 +29,38 @@ export function userRoutes(api, { repo, sessions, verifyGoogle, googleClientId, 
   });
 
   const userLimit = limit('user-write', 30, 10 * 60 * 1000);
+
+  // ---------- My account: what is linked to my email, and deleting it ----------
+
+  api.get('/me', requireUser, async (req, res) => {
+    const viewer = await viewerOf(req);
+    res.json({
+      email: viewer.email,
+      name: viewer.name,
+      counts: await accountSummary(repo, viewer.email),
+      signedInAt: new Date(viewer.signedInAt).toISOString(),
+      recentSignIn: Date.now() - viewer.signedInAt < DELETE_SIGNIN_MINUTES * 60 * 1000,
+    });
+  });
+
+  /**
+   * The person deletes their own profile: their used items, donor profile, ratings, site
+   * review, forum posts, sessions and the account itself. To prove it is really them, they
+   * type their email, and they must have signed in with Google (which verifies the email)
+   * in the last 15 minutes; otherwise the website asks them to sign in again first.
+   */
+  api.post('/me/delete', requireUser, limit('account-delete', 5, 60 * 60 * 1000), async (req, res) => {
+    const viewer = await viewerOf(req);
+    const typed = str(body(req).confirmEmail, 320).trim().toLowerCase();
+    if (typed !== viewer.email) throw new HttpError(400, 'Type your email address exactly to confirm.', 'confirm_email');
+    if (!(Date.now() - viewer.signedInAt < DELETE_SIGNIN_MINUTES * 60 * 1000)) {
+      throw new HttpError(401, 'For your safety, please sign in with Google again to confirm it is you, then delete.', 'reauth_required');
+    }
+    const counts = await deleteAccount(repo, viewer.email);
+    await repo.log('User deleted own account', viewer.email + ': ' + describeCounts(counts));
+    await sessions.end(req, res); // clears the cookie (the session row is already gone)
+    res.json(counts);
+  });
 
   // ---------- Ratings on service listings ----------
 
@@ -96,6 +131,26 @@ export function userRoutes(api, { repo, sessions, verifyGoogle, googleClientId, 
     res.status(201).json(post);
   });
 
+  // ---------- Blood donor: my own profile ----------
+
+  /** The donor turns their profile off/on or updates their last donation date. Only the owner may. */
+  api.patch('/welfare/:id/donor', requireUser, userLimit, async (req, res) => {
+    const viewer = await viewerOf(req);
+    const input = body(req);
+    const donor = await repo.get('welfareSubmissions', req.params.id);
+    if (!donor || donor.type !== 'donate_blood' || donor.ownerEmail !== viewer.email) throw new HttpError(404, 'Donor profile not found.');
+    const updated = { ...donor };
+    if (typeof input.active === 'boolean') updated.active = input.active;
+    if ('lastDonationDate' in input) updated.lastDonationDate = donationDate(input.lastDonationDate);
+    await repo.upsert('welfareSubmissions', updated);
+    const change = [
+      updated.active !== donor.active ? (updated.active ? 'turned ON' : 'turned OFF') : '',
+      updated.lastDonationDate !== donor.lastDonationDate ? 'last donation ' + (updated.lastDonationDate || 'cleared') : '',
+    ].filter(Boolean).join(', ');
+    if (change) await repo.log('Donor updated own profile', donor.name + ' (' + donor.bloodGroup + '): ' + change);
+    res.json(updated);
+  });
+
   // ---------- Used-items marketplace ----------
 
   api.post('/market', requireUser, userLimit, async (req, res) => {
@@ -121,6 +176,7 @@ export function userRoutes(api, { repo, sessions, verifyGoogle, googleClientId, 
       photos,
       email: viewer.email,
       seller: viewer.name,
+      city: str(input.city, 80),
       status: 'pending',
       created: Date.now(),
     };

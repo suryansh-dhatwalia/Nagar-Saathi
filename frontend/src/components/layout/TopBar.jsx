@@ -1,9 +1,13 @@
-import { CITY_OPTIONS } from '../../constants/content';
+import { DEFAULT_CITY } from '../../constants/content';
+import { cityLabel } from '../../lib/cms';
 import { openLoginModal, switchActiveCity, toggleTheme } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
 export default function TopBar() {
   const activeCity = useStore((s) => s.activeCity);
+  const cities = useStore((s) => s.cities);
+  // A city the admin removed stays selectable for whoever still has it chosen.
+  const options = cities.some((c) => c.value === activeCity) ? cities : [...cities, { value: activeCity, label: activeCity, live: true }];
   const theme = useStore((s) => s.theme);
   const emergencyContacts = useStore((s) => s.emergencyContacts);
   const user = useStore((s) => s.loggedInUser);
@@ -28,8 +32,8 @@ export default function TopBar() {
             aria-label="City Switcher"
             className="topbar-select min-w-0 w-full sm:w-auto bg-darkcard text-slate-200 font-semibold pl-2 pr-1 py-1 min-h-[32px] rounded border border-darkborder text-xs focus:outline-none"
           >
-            {CITY_OPTIONS.map((c) => (
-              <option key={c.value} value={c.value}>{c.label}</option>
+            {options.map((c) => (
+              <option key={c.value} value={c.value}>{cityLabel(c, c.value === DEFAULT_CITY)}</option>
             ))}
           </select>
         </div>

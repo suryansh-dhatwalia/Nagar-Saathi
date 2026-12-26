@@ -1,4 +1,4 @@
-import { FORUM_CATEGORIES } from '../constants/content';
+import { inCity } from '../lib/city';
 import { submitCommunityPost, upvoteCommunityPost } from '../store/actions/people';
 import { openLoginModal, switchTab } from '../store/actions/ui';
 import { useFeature } from '../store/selectors';
@@ -6,6 +6,7 @@ import { useStore } from '../store/store';
 
 function PostForm() {
   const user = useStore((s) => s.loggedInUser);
+  const forumCategories = useStore((s) => s.lists.forumCategories);
   const signedIn = !!(user && user.email);
 
   const handleSubmit = async (event) => {
@@ -38,7 +39,7 @@ function PostForm() {
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Issue Category *</label>{' '}
             <select id="forum-category" className="apna-input w-full px-3 py-2 bg-darkcard border border-darkborder rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-              {FORUM_CATEGORIES.map((c) => (
+              {forumCategories.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
@@ -63,7 +64,7 @@ function PostForm() {
 function PostsFeed() {
   const posts = useStore((s) => s.communityPosts);
   const activeCity = useStore((s) => s.activeCity);
-  const cityPosts = posts.filter((p) => !p.city || p.city === activeCity);
+  const cityPosts = posts.filter(inCity(activeCity));
 
   return (
     <div className="lg:col-span-2 space-y-4">

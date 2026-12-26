@@ -1,3 +1,4 @@
+import { DEFAULT_CITY } from '../../lib/city';
 import { useState } from 'react';
 import { submitJobSeeker } from '../../store/actions/people';
 import { closeModal } from '../../store/actions/ui';
@@ -24,6 +25,7 @@ function readForm(form) {
 /** Separate Job Seeker Portal registration form. */
 export default function JobSeekerModal() {
   const openState = useStore((s) => s.modals.jobSeekerForm);
+  const activeCity = useStore((s) => s.activeCity);
   const open = !!openState;
   // Status label follows the checkbox, and (like the original) is reset to "idle" each time the modal opens.
   const [statusChecked, setStatusChecked] = useState(false);
@@ -65,7 +67,7 @@ export default function JobSeekerModal() {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">2. Full Address *</label>{' '}
-            <input type="text" id="js-address" required placeholder="e.g. House No. 14, Hijuguri, Tinsukia" className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <input type="text" id="js-address" required placeholder={activeCity === DEFAULT_CITY ? 'e.g. House No. 14, Hijuguri, Tinsukia' : `e.g. House No. 14, Ward 5, ${activeCity}`} className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>

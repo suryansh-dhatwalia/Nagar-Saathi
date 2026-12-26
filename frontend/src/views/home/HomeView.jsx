@@ -1,5 +1,6 @@
+import { cityNewsOf } from '../../lib/city';
 import { openSellFlow } from '../../store/actions/market';
-import { cycleNewsBanner, filterByCategory, openAdminAt, openJobSeekerModal, openServiceModal, openWelfareModal, switchTab } from '../../store/actions/ui';
+import { cycleNewsBanner, filterByCategory, openJobSeekerModal, openServiceModal, openWelfareModal, switchTab } from '../../store/actions/ui';
 import { useFeature } from '../../store/selectors';
 import { useStore } from '../../store/store';
 import HeroSearch from './HeroSearch';
@@ -10,10 +11,12 @@ import SiteReviews from './SiteReviews';
 import SuggestionBox from './SuggestionBox';
 import TestimonialsSection from './Testimonials';
 import WeatherWidget from './WeatherWidget';
-import { BloodDonorsList, HelpRequestsSection } from './WelfareLists';
+import { openDonorFlow } from '../../store/actions/people';
+import { BloodDonorsList, HelpRequestsSection, MyDonorProfile } from './WelfareLists';
 
 function useNewsBanner(activeCity) {
-  const newsItems = useStore((s) => s.newsItems);
+  const allNews = useStore((s) => s.newsItems);
+  const newsItems = cityNewsOf(allNews, activeCity);
   const index = useStore((s) => s.newsBannerIndex);
   if (newsItems.length === 0) {
     return {
@@ -146,7 +149,7 @@ export default function HomeView({ hidden }) {
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pb-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Banner 1: Donate Blood */}
-          <div onClick={() => openWelfareModal('donate_blood')} className="ns-welfare cursor-pointer apna-surface bg-gradient-to-br from-rose-950 via-darksurface to-red-950 border border-rose-500/50 hover:border-rose-400 rounded-2xl p-5 shadow-md transition flex flex-col justify-between">
+          <div onClick={openDonorFlow} className="ns-welfare cursor-pointer apna-surface bg-gradient-to-br from-rose-950 via-darksurface to-red-950 border border-rose-500/50 hover:border-rose-400 rounded-2xl p-5 shadow-md transition flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-3xl">🩸</span>{' '}
@@ -207,8 +210,9 @@ export default function HomeView({ hidden }) {
               <h2 className="apna-text-main text-base sm:text-lg font-extrabold text-white">🩸 Blood Donors in <span className="active-city-label">{activeCity}</span></h2>
               <p className="apna-text-sub text-xs text-slate-400">Donors who filled the form and agreed to be listed. Tap a blood group to filter.</p>
             </div>
-            <button onClick={() => openWelfareModal('donate_blood')} className="bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold px-4 py-2 rounded-xl transition">Become a Donor</button>
+            <button onClick={openDonorFlow} className="bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold px-4 py-2 rounded-xl transition">Become a Donor</button>
           </div>
+          <MyDonorProfile />
           <BloodDonorsList />
         </div>
       </div>
@@ -278,9 +282,6 @@ export default function HomeView({ hidden }) {
                 <p className="apna-text-muted text-[11px] text-slate-400">Fire Brigade, Police, Ambulance & 24x7 Helplines • Tap any card to call</p>
               </div>
             </div>
-            <button onClick={() => openAdminAt('emergency')} className="self-start sm:self-auto text-xs font-bold text-amber-400 hover:text-amber-300 bg-darkcard px-3.5 py-2 rounded-xl border border-darkborder transition shrink-0">
-              ✏️ Admin: Update Numbers
-            </button>
           </div>
           <div id="home-emergency-grid" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <EmergencyCards />
