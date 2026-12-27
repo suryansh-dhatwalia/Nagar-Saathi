@@ -42,6 +42,11 @@ export function saveList(key, list) {
   return saveSetting(key, list, 'lists', lists, 'List saved', key + ': ' + list.length + ' items');
 }
 
+/** Home page category order (category keys). */
+export function saveHomeCategories(keys) {
+  return saveSetting('homeCategories', keys, 'homeCategories', keys, 'Home page categories saved', keys.length + ' categories');
+}
+
 export function saveSubCategories(categoryKey, list) {
   const next = { ...getState().subCategories };
   if (list.length) next[categoryKey] = list;

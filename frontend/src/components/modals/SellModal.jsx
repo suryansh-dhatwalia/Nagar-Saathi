@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { compressImageToJpeg } from '../../lib/files';
 import { MAX_MARKET_PHOTOS, submitMarketItem } from '../../store/actions/market';
 import { showToast } from '../../store/actions/toast';
-import { closeModal } from '../../store/actions/ui';
+import { closeModal, openPhotoViewer } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
 const close = () => closeModal('sell');
@@ -75,7 +75,7 @@ function SellForm() {
         <div id="mk-previews" className="flex gap-2 mt-2">
           {photos.map((p, i) => (
             <div key={i} className="relative w-20 h-20">
-              <img src={p} alt={`Photo ${i + 1}`} className="w-20 h-20 object-cover rounded-lg border border-darkborder" />
+              <img src={p} alt={`Photo ${i + 1}`} onClick={() => openPhotoViewer(photos, i)} className="w-20 h-20 object-cover rounded-lg border border-darkborder cursor-zoom-in" />
               <button
                 type="button"
                 onClick={() => setPhotos((prev) => prev.filter((_, idx) => idx !== i))}

@@ -59,9 +59,13 @@ export function EmergencyCards() {
   ));
 }
 
-export function CategoryTiles() {
+/** The admin's chosen home categories first (in their order), then the rest when expanded. */
+export function CategoryTiles({ showAll = false }) {
   const categories = useStore((s) => s.categories);
-  return categories.map((cat) => (
+  const homeKeys = useStore((s) => s.homeCategories);
+  const featured = homeKeys.map((key) => categories.find((c) => c.key === key)).filter(Boolean);
+  const list = showAll ? [...featured, ...categories.filter((c) => !featured.includes(c))] : featured.length ? featured : categories;
+  return list.map((cat) => (
     <button key={cat.key} onClick={() => filterByCategory(cat.name)} className="apna-card group bg-darkcard hover:bg-[#242e3b] border border-darkborder hover:border-emerald-500/60 rounded-xl py-6 px-3 text-center transition-all shadow-sm flex flex-col items-center justify-center gap-3">
       <span className="text-4xl sm:text-[42px] leading-none group-hover:scale-110 transition-transform select-none">{cat.emoji}</span>
       <span className="apna-text-main font-medium text-slate-100 text-sm sm:text-[15px] tracking-tight leading-snug">{cat.name}</span>

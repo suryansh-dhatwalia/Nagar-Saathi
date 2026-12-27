@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { DEFAULT_CITY } from '../../constants/content';
-import { CITY_GUIDE_TYPES, DEFAULT_CITIES, DEFAULT_LISTS, DEFAULT_LOGO, DEFAULT_SITE_CONTENT, LIST_INFO, subCategoriesOf } from '../../lib/cms';
+import { CITY_GUIDE_TYPES, DEFAULT_CITIES, DEFAULT_HOME_CATEGORIES, DEFAULT_LISTS, DEFAULT_LOGO, DEFAULT_SITE_CONTENT, LIST_INFO, subCategoriesOf } from '../../lib/cms';
 import { cityOf } from '../../lib/city';
 import { compressImageToJpeg } from '../../lib/files';
 import { makeId } from '../../lib/format';
-import { saveCities, saveCityGuide, saveList, saveLocalities, saveSiteContent, saveSubCategories } from '../../store/actions/cms';
+import { saveCities, saveCityGuide, saveHomeCategories, saveList, saveLocalities, saveSiteContent, saveSubCategories } from '../../store/actions/cms';
 import { showToast } from '../../store/actions/toast';
 import { useStore } from '../../store/store';
 
@@ -529,6 +529,73 @@ export function SubCategoriesPanel({ hidden }) {
           emptyText="No sub-categories: the registration form does not ask for one."
           onSave={(list) => saveSubCategories(selected.key, list)}
         />
+      </Card>
+    </div>
+  );
+}
+
+// ---------- Home page categories ----------
+
+/** Which categories show on the home page (under the ad banners), and in what order. */
+export function HomeCategoriesPanel({ hidden }) {
+  const categories = useStore((s) => s.categories);
+  const saved = useStore((s) => s.homeCategories);
+  const [draft, setDraft] = useState(null); // null = not edited yet
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const keys = (draft || saved).filter((key) => categories.some((c) => c.key === key));
+  const byKey = (key) => categories.find((c) => c.key === key);
+  const others = categories.filter((c) => !keys.includes(c.key));
+
+  const update = (next) => setDraft(next);
+  const move = (i, delta) => {
+    const next = [...keys];
+    const j = i + delta;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    update(next);
+  };
+  const add = () => {
+    if (!pick) return;
+    update([...keys, pick]);
+    setPick('');
+  };
+  const save = async () => {
+    setBusy(true);
+    if (await saveHomeCategories(keys)) setDraft(null);
+    setBusy(false);
+  };
+
+  return (
+    <div id="admin-panel-homecategories" className={hidden ? 'hidden' : ''}>
+      <Card title="🏠 Home page categories" help={`These categories show on the home page under the ad banners, in this order. Visitors see the rest (${others.length}) after “View all categories”.`}>
+        <ol id="home-cat-list" className="space-y-1.5">
+          {keys.map((key, i) => (
+            <li key={key} className="flex items-center gap-2 bg-darkcard border border-darkborder rounded-xl px-3 py-2">
+              <span className="w-6 text-xs font-bold text-slate-400 shrink-0">{i + 1}.</span>
+              <span className="text-lg leading-none shrink-0">{byKey(key).emoji}</span>
+              <span className="flex-1 min-w-0 text-sm font-semibold text-white break-words">{byKey(key).name}</span>
+              <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="w-8 h-8 rounded-lg border border-darkborder text-slate-300 disabled:opacity-30">↑</button>
+              <button type="button" aria-label="Move down" disabled={i === keys.length - 1} onClick={() => move(i, 1)} className="w-8 h-8 rounded-lg border border-darkborder text-slate-300 disabled:opacity-30">↓</button>
+              <button type="button" aria-label="Remove from home page" onClick={() => update(keys.filter((k) => k !== key))} className="w-8 h-8 rounded-lg border border-rose-500/40 text-rose-400">✕</button>
+            </li>
+          ))}
+          {keys.length === 0 && <p className="text-xs text-slate-400">No categories chosen: the home page shows all of them.</p>}
+        </ol>
+        <div className="flex flex-col sm:flex-row gap-2 mt-3">
+          <select id="home-cat-add" value={pick} onChange={(e) => setPick(e.target.value)} className={INPUT}>
+            <option value="">+ Add a category to the home page…</option>
+            {others.map((c) => (
+              <option key={c.key} value={c.key}>{c.emoji} {c.name}</option>
+            ))}
+          </select>
+          <button type="button" onClick={add} disabled={!pick} className={BTN_GHOST + ' shrink-0'}>Add</button>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-4">
+          <button type="button" id="home-cat-save" onClick={save} disabled={busy || !draft} className={BTN}>{busy ? 'Saving…' : 'Save home categories'}</button>
+          {draft && <button type="button" onClick={() => setDraft(null)} className={BTN_GHOST}>Undo changes</button>}
+          <button type="button" onClick={() => update([...DEFAULT_HOME_CATEGORIES])} className={BTN_GHOST}>Restore the default 20</button>
+        </div>
       </Card>
     </div>
   );

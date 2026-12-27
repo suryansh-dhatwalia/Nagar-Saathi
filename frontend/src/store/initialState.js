@@ -92,6 +92,7 @@ export function createInitialState() {
     isAdminUnlocked: false,
     sellAfterLogin: false,
     donorAfterLogin: false, // "Become a Donor" pressed while signed out
+    photoViewer: null, // { photos: string[], index } while a photo is shown full screen
     deleteAfterLogin: false, // "Delete my profile" needs a fresh Google sign-in first
     adForm: emptyAdForm(),
     // Every modal is `null` when closed. Open values carry a `nonce` that changes on each open,

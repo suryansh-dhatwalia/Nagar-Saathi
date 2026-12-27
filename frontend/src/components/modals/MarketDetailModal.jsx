@@ -1,6 +1,6 @@
 import { displayDate, formatINR, maskEmail } from '../../lib/format';
 import { deleteOwnMarketItem, indianMobile, isMarketOwner, marketPhotosOf, showMarketPhoto } from '../../store/actions/market';
-import { closeModal } from '../../store/actions/ui';
+import { closeModal, openPhotoViewer } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
 const close = () => closeModal('marketDetail');
@@ -14,7 +14,7 @@ function DetailBody({ item, photoIndex }) {
 
   return (
     <>
-      {photos.length > 0 && <img src={photos[photoIndex] || photos[0]} alt={item.name} className="w-full max-h-80 object-contain bg-slate-900 rounded-xl" />}
+      {photos.length > 0 && <img src={photos[photoIndex] || photos[0]} alt={item.name} onClick={() => openPhotoViewer(photos, photoIndex)} className="w-full max-h-80 object-contain bg-slate-900 rounded-xl cursor-zoom-in" />}
       {photos.length > 1 && (
         <div className="flex gap-2 mt-2">
           {photos.map((p, i) => (

@@ -4,7 +4,7 @@ import { formatINR, onlyDigits, stars } from '../../lib/format';
 import { shareProfile } from '../../lib/share';
 import { mapUrlFor } from '../../lib/urls';
 import { submitListingReview } from '../../store/actions/listings';
-import { closeModal, openAdvertiseModal, openLoginModal } from '../../store/actions/ui';
+import { closeModal, openAdvertiseModal, openLoginModal, openPhotoViewer } from '../../store/actions/ui';
 import { useCatKey, useFeature } from '../../store/selectors';
 import { useStore } from '../../store/store';
 import { listingRatingSummary } from '../../lib/listings';
@@ -62,7 +62,7 @@ function ListingBody({ item }) {
           <span className="text-xs font-bold text-slate-400 block">Uploaded Photos ({photos.length})</span>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {photos.map((src, idx) => (
-              <FallbackImg key={idx} src={src} fallback={PHOTO_FALLBACK} alt={`${item.name} photo ${idx + 1}`} className="w-full h-28 object-cover rounded-xl border border-darkborder bg-darkcard" />
+              <FallbackImg key={idx} src={src} fallback={PHOTO_FALLBACK} alt={`${item.name} photo ${idx + 1}`} onClick={() => openPhotoViewer(photos, idx)} className="cursor-zoom-in w-full h-28 object-cover rounded-xl border border-darkborder bg-darkcard" />
             ))}
           </div>
         </div>
@@ -260,7 +260,7 @@ function ProfileAdSlot({ adId }) {
   if (ad) {
     return (
       <div className="rounded-xl overflow-hidden border border-darkborder bg-darkcard">
-        <FallbackImg src={ad.imageUrl} alt={ad.title} fallback={AD_FALLBACK} className="w-full h-32 object-cover" />
+        <FallbackImg src={ad.imageUrl} alt={ad.title} fallback={AD_FALLBACK} onClick={() => openPhotoViewer(ad.imageUrl)} className="w-full h-32 object-cover cursor-zoom-in" />
         <div className="p-3 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="apna-text-main font-bold text-white text-xs break-words [overflow-wrap:anywhere]">{ad.title}</p>

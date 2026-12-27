@@ -1,5 +1,6 @@
 import { formatINR, displayDate, maskEmail } from '../../lib/format';
 import { deleteOwnMarketItem, isMarketOwner, marketPhotosOf, openMarketDetail } from '../../store/actions/market';
+import { openPhotoViewer } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
 export default function MarketCard({ item }) {
@@ -15,7 +16,7 @@ export default function MarketCard({ item }) {
 
   return (
     <div className={`apna-card bg-darkcard rounded-2xl overflow-hidden flex flex-col ${owner ? 'border-2 border-amber-400 shadow-lg' : 'border border-darkborder'}`}>
-      <button type="button" onClick={() => openMarketDetail(item.id)} className="block w-full aspect-square bg-slate-800 overflow-hidden">
+      <button type="button" onClick={() => (photos[0] ? openPhotoViewer(photos, 0) : openMarketDetail(item.id))} aria-label={photos[0] ? 'Show photo full screen' : 'View item'} className={`block w-full aspect-square bg-slate-800 overflow-hidden${photos[0] ? ' cursor-zoom-in' : ''}`}>
         {photos[0] ? <img src={photos[0]} alt={item.name} loading="lazy" className="w-full h-full object-cover" /> : <span className="text-4xl">🛍️</span>}
       </button>
       <div className="p-3 flex-1 flex flex-col gap-1">

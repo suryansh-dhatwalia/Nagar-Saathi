@@ -5,7 +5,7 @@ import { subCategoriesOf, subCategoryLabel } from '../../lib/cms';
 import { compressImageToJpeg } from '../../lib/files';
 import { submitServiceListing } from '../../store/actions/listings';
 import { showToast } from '../../store/actions/toast';
-import { closeModal } from '../../store/actions/ui';
+import { closeModal, openPhotoViewer } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
 const MAX_PHOTOS = 5;
@@ -136,7 +136,7 @@ function PhotoPicker({ photos, setPhotos }) {
       <div id="reg-photos-preview-grid" className="grid grid-cols-5 gap-2">
         {photos.map((src, idx) => (
           <div key={idx} className="relative h-16 rounded-lg overflow-hidden border border-darkborder bg-darksurface group">
-            <img src={src} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+            <img src={src} alt={`Preview ${idx + 1}`} onClick={() => openPhotoViewer(photos, idx)} className="w-full h-full object-cover cursor-zoom-in" />
             <button
               type="button"
               onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}

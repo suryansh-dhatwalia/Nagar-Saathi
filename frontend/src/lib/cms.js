@@ -22,7 +22,7 @@ export const DEFAULT_SITE_CONTENT = Object.freeze({
   siteName: 'NagarSaathi',
   tagline: 'Your city. Your saathi.',
   logo: '', // data URL uploaded in the CMS; '' = the built-in logo
-  helpdeskEmail: 'support@nagarsaathi.in',
+  helpdeskEmail: 'nagarsaathi.in@gmail.com',
   helpdeskPhone: '',
   whatsapp: '',
   address: '',
@@ -90,6 +90,17 @@ const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const stringList = (v) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : null);
 
 /** Turns the server settings into the CMS state (defaults where nothing was saved). */
+/**
+ * Categories shown on the home page under the ad banners, in this order (category keys, i.e. the
+ * original names). The rest appear after "View all categories". Admin: Directory → Home Categories.
+ */
+export const DEFAULT_HOME_CATEGORIES = [
+  'Internet Service Provider', 'Home Bakers', 'Sweeper', 'Car Drivers', 'CCTV, Security & Automation',
+  'Pest Control', 'Milkman', 'Reel Makers', 'Pandit / Hindu Priest', 'Cameraman',
+  'Doctors', 'Pharmacy', 'Hospitals', 'Technicians', 'Electronics Shops',
+  'Rent a Car', 'Readymade Garments', 'Schools', 'Physiotherapist', 'Movers and Packers',
+];
+
 export function cmsFromSettings(settings = {}) {
   const lists = {};
   Object.keys(DEFAULT_LISTS).forEach((key) => {
@@ -110,6 +121,7 @@ export function cmsFromSettings(settings = {}) {
     cityGuide: Array.isArray(settings.cityGuide) ? settings.cityGuide : DEFAULT_CITY_GUIDE,
     lists,
     subCategories,
+    homeCategories: stringList(settings.homeCategories) || [...DEFAULT_HOME_CATEGORIES],
   };
 }
 

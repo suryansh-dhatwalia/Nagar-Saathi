@@ -1,7 +1,7 @@
 import { CAT } from '../../constants/categories';
 import { listingRatingSummary } from '../../lib/listings';
 import { mapUrlFor } from '../../lib/urls';
-import { openListingProfile } from '../../store/actions/ui';
+import { openListingProfile, openPhotoViewer } from '../../store/actions/ui';
 import { useCatKey, useFeature } from '../../store/selectors';
 import { useStore } from '../../store/store';
 import FallbackImg from '../common/FallbackImg';
@@ -44,9 +44,9 @@ export default function ListingCard({ item }) {
           <div className="grid grid-cols-3 gap-1.5 mb-3">
             {photos.slice(0, 3).map((src, i) => (
               <div key={i} className="relative h-16 rounded-lg overflow-hidden border border-darkborder bg-darksurface">
-                <FallbackImg src={src} fallback={PHOTO_FALLBACK} alt={`${item.name} photo ${i + 1}`} className="w-full h-full object-cover" />
+                <FallbackImg src={src} fallback={PHOTO_FALLBACK} alt={`${item.name} photo ${i + 1}`} onClick={() => openPhotoViewer(photos, i)} className="w-full h-full object-cover cursor-zoom-in" />
                 {i === 2 && photos.length > 3 && (
-                  <span className="absolute inset-0 bg-black/65 text-white text-[11px] font-extrabold flex items-center justify-center">+{photos.length - 3}</span>
+                  <span className="pointer-events-none absolute inset-0 bg-black/65 text-white text-[11px] font-extrabold flex items-center justify-center">+{photos.length - 3}</span>
                 )}
               </div>
             ))}

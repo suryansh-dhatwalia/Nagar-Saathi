@@ -6,6 +6,8 @@ import { useStore } from '../../store/store';
 const NAV_LINKS = [
   ['home', 'Home Categories'],
   ['directory', 'Find Services (All Categories)'],
+  ['home#home-blood-donors', 'Blood Donors'],
+  ['market', 'Sell Used Items / 2nd Hand Items'],
   ['jobs', 'Job Seekers Portal'],
   ['centres', 'Authorised Service Centres'],
   ['news', 'City News'],
@@ -14,6 +16,13 @@ const NAV_LINKS = [
 
 
 const YEAR = new Date().getFullYear();
+
+/** 'tab' opens a page; 'tab#section' opens it and scrolls to that section (e.g. the donor list). */
+function openFooterLink(target) {
+  const [tab, section] = target.split('#');
+  switchTab(tab);
+  if (section) setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+}
 
 export default function Footer() {
   const user = useStore((s) => s.loggedInUser);
@@ -47,7 +56,7 @@ export default function Footer() {
             <h4 className="text-white font-bold text-sm mb-2 sm:mb-3">Navigation</h4>
             <ul className="space-y-0.5 sm:space-y-1 text-[13px] sm:text-xs">
               {NAV_LINKS.map(([tab, label]) => (
-                <li key={tab}><button onClick={() => switchTab(tab)} className="text-left py-1.5 sm:py-1 hover:text-emerald-400 transition">{label}</button></li>
+                <li key={tab}><button onClick={() => openFooterLink(tab)} className="text-left py-1.5 sm:py-1 hover:text-emerald-400 transition">{label}</button></li>
               ))}
             </ul>
           </div>

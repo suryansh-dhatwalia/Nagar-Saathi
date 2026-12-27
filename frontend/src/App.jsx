@@ -1,4 +1,5 @@
 import Toaster from './components/common/Toaster';
+import PhotoViewer from './components/common/PhotoViewer';
 import Footer from './components/layout/Footer';
 import Header from './components/layout/Header';
 import TopBar from './components/layout/TopBar';
@@ -82,6 +83,7 @@ export default function App() {
       <ThankYouModal />
       <CategoryDeleteModal />
       <AdDurationModal />
+      <PhotoViewer />
     </>
   );
 }

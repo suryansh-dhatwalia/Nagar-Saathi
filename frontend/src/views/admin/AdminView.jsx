@@ -5,7 +5,7 @@ import { switchAdminSubTab, switchTab, toggleTheme } from '../../store/actions/u
 import { DEFAULT_LOGO } from '../../lib/cms';
 import { useStore } from '../../store/store';
 import { AdsPanel } from './AdsPanel';
-import { CitiesPanel, CityGuidePanel, ListsPanel, SiteContentPanel, SubCategoriesPanel } from './CmsPanels';
+import { CitiesPanel, CityGuidePanel, HomeCategoriesPanel, ListsPanel, SiteContentPanel, SubCategoriesPanel } from './CmsPanels';
 import { CentresPanel, ContributorsPanel, EmergencyPanel, InquiriesPanel, LiveListingsPanel, NewsPanel } from './ContentPanels';
 import { Dashboard } from './Dashboard';
 import { AnalyticsPanel, BackupPanel, CategoriesPanel } from './DataPanels';
@@ -62,6 +62,7 @@ export const SECTIONS = [
     items: [
       { id: 'live', icon: '✅', label: 'Live Listings', roles: SUPER },
       { id: 'categories', icon: '🗂️', label: 'Categories', roles: SUPER },
+      { id: 'homecategories', icon: '🏠', label: 'Home Categories', roles: SUPER },
       { id: 'subcategories', icon: '🧩', label: 'Sub-categories', roles: SUPER },
       { id: 'centres', icon: '🏢', label: 'Service Centres', roles: SUPER },
     ],
@@ -304,6 +305,7 @@ function Workspace() {
               <EmergencyPanel hidden={hide('emergency')} />
               <LiveListingsPanel hidden={hide('live')} />
               <CategoriesPanel hidden={hide('categories')} />
+              <HomeCategoriesPanel hidden={hide('homecategories')} />
               <SubCategoriesPanel hidden={hide('subcategories')} />
               <CentresPanel hidden={hide('centres')} />
               <SiteContentPanel hidden={hide('sitecontent')} />

@@ -3,6 +3,7 @@ import { displayDate, formatINR } from '../../lib/format';
 import { changeAdminPassword } from '../../store/actions/auth';
 import { exportActivityCsv } from '../../store/actions/backup';
 import { adminDeleteMarketItem, approveMarketItem, marketPhotosOf, rejectMarketItem } from '../../store/actions/market';
+import { openPhotoViewer } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
 const NONE = (text) => <p className="text-xs text-slate-400">{text}</p>;
@@ -11,7 +12,7 @@ function MarketRow({ item, action }) {
   const photo = marketPhotosOf(item)[0];
   return (
     <div className="flex items-center gap-2 bg-darkcard border border-darkborder rounded-xl p-2.5">
-      {photo && <img src={photo} alt="" className="w-12 h-12 object-cover rounded-lg" />}
+      {photo && <img src={photo} alt="" onClick={() => openPhotoViewer(marketPhotosOf(item), 0)} className="w-12 h-12 object-cover rounded-lg cursor-zoom-in" />}
       <div className="flex-1 min-w-0">
         <p className="text-xs font-bold text-white truncate">{item.name} • {formatINR(item.price)}</p>
         <p className="text-[10px] text-slate-400 truncate">{item.email}</p>
@@ -39,7 +40,7 @@ export function MarketAdminPanel({ hidden }) {
                 <div key={it.id} className="apna-card bg-darkcard border border-amber-500/40 rounded-xl p-3">
                   <div className="flex gap-2 overflow-x-auto pb-2">
                     {marketPhotosOf(it).map((p, i) => (
-                      <img key={i} src={p} alt="" className="w-24 h-24 object-cover rounded-lg border border-darkborder shrink-0" />
+                      <img key={i} src={p} alt="" onClick={() => openPhotoViewer(marketPhotosOf(it), i)} className="w-24 h-24 object-cover rounded-lg border border-darkborder shrink-0 cursor-zoom-in" />
                     ))}
                   </div>
                   <p className="apna-text-main text-sm font-bold text-white">{it.name} • <span className="text-emerald-400">{formatINR(it.price)}</span></p>

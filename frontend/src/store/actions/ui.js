@@ -134,3 +134,23 @@ export function searchDirectory(query) {
   switchTab('directory');
   setState({ directory: { ...DIRECTORY_FILTERS_RESET, search: query.trim() } });
 }
+
+// ---------- Full-screen photo viewer ----------
+
+/** Shows `photos` full screen, starting at `index`. Empty or missing photos are skipped. */
+export function openPhotoViewer(photos, index = 0) {
+  const list = (Array.isArray(photos) ? photos : [photos]).filter((p) => typeof p === 'string' && p);
+  if (list.length === 0) return;
+  setState({ photoViewer: { photos: list, index: Math.min(Math.max(0, index), list.length - 1) } });
+}
+
+export function closePhotoViewer() {
+  setState({ photoViewer: null });
+}
+
+export function stepPhotoViewer(delta) {
+  const viewer = getState().photoViewer;
+  if (!viewer || viewer.photos.length < 2) return;
+  const count = viewer.photos.length;
+  setState({ photoViewer: { ...viewer, index: (viewer.index + delta + count) % count } });
+}

@@ -1,7 +1,7 @@
 import { HOME_BANNER_CAPACITY } from '../../constants/content';
 import { activeHomeAds } from '../../lib/ads';
 import { formatINR } from '../../lib/format';
-import { openAdvertiseModal } from '../../store/actions/ui';
+import { openAdvertiseModal, openPhotoViewer } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 import FallbackImg from '../../components/common/FallbackImg';
 
@@ -11,7 +11,7 @@ function BookedAd({ ad }) {
   return (
     <div className="apna-card bg-darkcard rounded-2xl overflow-hidden border border-darkborder shadow-sm flex flex-col justify-between h-full">
       <div className="relative w-full h-32 sm:h-36 bg-slate-900 overflow-hidden">
-        <FallbackImg src={ad.imageUrl} alt={ad.title} fallback={AD_FALLBACK} className="w-full h-full object-cover" />
+        <FallbackImg src={ad.imageUrl} alt={ad.title} fallback={AD_FALLBACK} onClick={() => openPhotoViewer(ad.imageUrl)} className="w-full h-full object-cover cursor-zoom-in" />
         <span className="absolute top-2.5 left-2.5 bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded uppercase">✔ Booked</span>
         <span className="absolute top-2.5 right-2.5 bg-black/75 text-amber-400 text-[10px] font-extrabold px-2 py-0.5 rounded uppercase">Ad</span>
       </div>

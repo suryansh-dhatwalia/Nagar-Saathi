@@ -262,7 +262,7 @@ export function publicReview(review, viewer) {
  */
 export const PUBLIC_SETTINGS = [
   'adPricing', 'features', 'categoryOverrides', 'garmentOptions', 'mistriContact', 'googleClientId',
-  'siteContent', 'cities', 'localities', 'cityGuide', 'newsTags', 'centreCategories', 'forumCategories', 'quickSearches', 'subCategories',
+  'siteContent', 'cities', 'localities', 'cityGuide', 'newsTags', 'centreCategories', 'forumCategories', 'quickSearches', 'subCategories', 'homeCategories',
 ];
 export const ADMIN_SETTINGS = [...PUBLIC_SETTINGS, 'lastBackupAt', 'lastAutoBackupAt'];
 /** Largest value per setting (bytes). The logo lives in siteContent; the rest are small. */

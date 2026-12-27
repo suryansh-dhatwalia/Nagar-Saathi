@@ -4,7 +4,7 @@ import { adStatus, bookingWindow, homeAvailability, homeCapacityConflict } from 
 import { daysBetween, fmtDay, todayStr } from '../../lib/dates';
 import { readFileAsDataURL } from '../../lib/files';
 import { deleteAd, postAdBanner, saveAdPrices, updateAdForm } from '../../store/actions/ads';
-import { openModal } from '../../store/actions/ui';
+import { openModal, openPhotoViewer } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
 const INPUT = 'apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500';
@@ -113,7 +113,7 @@ function AdUploadForm() {
         <input key={form.fileInputKey} type="file" id="ad-file-input" accept="image/*" onChange={handleFile} className="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white cursor-pointer bg-darkcard border border-darkborder rounded-xl p-1.5" />
       </div>
       <div id="ad-upload-preview-box" className={form.imageData ? '' : 'hidden'}>
-        <img id="ad-upload-preview-img" src={form.imageData || undefined} alt="Preview" className="w-full h-32 object-cover rounded-xl border border-darkborder" />
+        <img id="ad-upload-preview-img" src={form.imageData || undefined} alt="Preview" onClick={() => openPhotoViewer(form.imageData)} className="w-full h-32 object-cover rounded-xl border border-darkborder cursor-zoom-in" />
       </div>
       <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition">
         Post Advertisement Live
@@ -183,7 +183,7 @@ export function AdsPanel({ hidden }) {
             ads.map((ad) => (
               <div key={ad.id} className="apna-card bg-darkcard rounded-2xl border border-darkborder overflow-hidden flex flex-col justify-between">
                 <div>
-                  <img src={ad.imageUrl} alt={ad.title} className="w-full h-32 object-cover" />
+                  <img src={ad.imageUrl} alt={ad.title} onClick={() => openPhotoViewer(ad.imageUrl)} className="w-full h-32 object-cover cursor-zoom-in" />
                   <div className="p-4">
                     <span className="text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">{ad.placement}</span>
                     <h4 className="apna-text-main font-bold text-white text-sm mt-1">{ad.title}</h4>

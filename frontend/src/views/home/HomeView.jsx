@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { cityNewsOf } from '../../lib/city';
 import { openSellFlow } from '../../store/actions/market';
 import { cycleNewsBanner, filterByCategory, openJobSeekerModal, openServiceModal, openWelfareModal, switchTab } from '../../store/actions/ui';
@@ -37,6 +38,9 @@ export default function HomeView({ hidden }) {
   const activeCity = useStore((s) => s.activeCity);
   const communityOn = useFeature('community');
   const { bannerHeadline, bannerMeta } = useNewsBanner(activeCity);
+  const [allCategories, setAllCategories] = useState(false);
+  const categoryCount = useStore((s) => s.categories.length);
+  const featuredCount = useStore((s) => s.homeCategories.filter((key) => s.categories.some((c) => c.key === key)).length);
 
   return (
     <section id="view-home" className={`${hidden ? 'hidden ' : ''}fade-in`}>
@@ -121,11 +125,18 @@ export default function HomeView({ hidden }) {
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 pb-2">
         <HomeTopAds />
       </div>
-      {/* Front-Page Categories Grid (27 Categories) */}
+      {/* Front-page categories: the admin's chosen ones (Admin → Home Categories), then "View all" */}
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 pb-6">
         <div id="categories-grid" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
-          <CategoryTiles />
+          <CategoryTiles showAll={allCategories} />
         </div>
+        {featuredCount > 0 && featuredCount < categoryCount && (
+          <div className="text-center mt-4">
+            <button type="button" id="categories-toggle" onClick={() => setAllCategories((v) => !v)} className="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-sm transition">
+              {allCategories ? '▲ Show fewer categories' : `▼ View all ${categoryCount} categories`}
+            </button>
+          </div>
+        )}
       </div>
       {/* USED ITEMS FOR SALE (HOME) */}
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pb-6">
@@ -203,7 +214,7 @@ export default function HomeView({ hidden }) {
         </div>
       </div>
       {/* HOME: BLOOD DONORS LIST */}
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pb-6">
+      <div id="home-blood-donors" className="scroll-mt-24 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pb-6">
         <div className="apna-surface bg-darksurface border border-rose-500/30 rounded-2xl p-4 sm:p-5 shadow-md">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
