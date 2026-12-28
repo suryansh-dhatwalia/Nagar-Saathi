@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { videoSrc } from '../../lib/media';
 import { addDaysStr, addMonthsInclusive, todayStr } from '../../lib/dates';
 import { saveAdDuration } from '../../store/actions/ads';
 import { confirmDeleteCategory } from '../../store/actions/categories';
@@ -74,6 +75,9 @@ function AdminEditForm({ type, id, item }) {
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, initialValue(item, f)])));
   const close = () => closeModal('adminEdit');
   const set = (key) => (e) => setValues((prev) => ({ ...prev, [key]: e.target.value }));
+  const meta = useStore((s) => s.serverMeta);
+  const videoUrl = type === 'listing' ? videoSrc(item.video, meta) : '';
+  const [removeVideo, setRemoveVideo] = useState(false);
 
   return (
     <div className="apna-surface bg-darksurface border border-darkborder rounded-2xl w-full max-w-lg p-5 my-4 shadow-xl">
@@ -103,10 +107,20 @@ function AdminEditForm({ type, id, item }) {
           </div>
         ))}
       </div>
+      {videoUrl && (
+        <div id="admin-edit-video" className="mt-3 bg-darkcard border border-darkborder rounded-xl p-3 space-y-2">
+          <p className="text-xs font-bold text-slate-300">🎬 Business video</p>
+          {!removeVideo && <video src={videoUrl} controls playsInline preload="metadata" className="w-full max-h-48 rounded-lg bg-black" />}
+          <label className="flex items-center gap-2 text-xs font-bold text-rose-300">
+            <input type="checkbox" id="admin-edit-remove-video" checked={removeVideo} onChange={(e) => setRemoveVideo(e.target.checked)} />
+            Remove this video (it is deleted when you save)
+          </label>
+        </div>
+      )}
       <div className="flex gap-2 mt-4">
         <button
           type="button"
-          onClick={() => saveAdminEdit(type, id, values)}
+          onClick={() => saveAdminEdit(type, id, values, { removeVideo })}
           className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2.5 rounded-xl text-sm"
         >
           Save Changes

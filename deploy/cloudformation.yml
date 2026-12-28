@@ -129,6 +129,84 @@ Resources:
               - s3:DeleteObject
             Resource: !Sub '${BackupBucket.Arn}/backups/*'
 
+  # Private bucket for business videos (MEDIA_S3_BUCKET). Browsers upload straight to it with
+  # short-lived signed links from the API; CloudFront serves approved videos at /media/...
+  # Uploads never attached to a listing (abandoned forms) are deleted after 2 days.
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          # Uploads still need a signed link from the API, valid 15 minutes for one file.
+          - AllowedMethods: [PUT]
+            AllowedOrigins: ['*']
+            AllowedHeaders: [content-type, content-length]
+            MaxAge: 3000
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteUnclaimedUploads
+            Status: Enabled
+            Prefix: media/videos/unclaimed/
+            ExpirationInDays: 2
+          - Id: AbortIncompleteUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  MediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt MediaBucket.Arn
+              - !Sub '${MediaBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+          # CloudFront may read only videos attached to listings, never unclaimed uploads.
+          - Sid: AllowCloudFrontReadListingVideos
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${MediaBucket.Arn}/media/videos/listings/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+
+  # Attach to the Elastic Beanstalk instance role (like BackupAccessPolicy).
+  MediaAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: NagarSaathi API - business videos in the private media bucket only
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:GetObject
+              - s3:DeleteObject
+            Resource: !Sub '${MediaBucket.Arn}/media/videos/*'
+
   OriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -146,10 +224,10 @@ Resources:
       Name: !Sub '${AWS::StackName}-clean-urls'
       AutoPublish: true
       FunctionConfig:
-        Comment: Serve /privacy and /terms without .html, and /admin from the app
+        Comment: Serve /privacy and /terms without .html, and /admin and /preview from the app
         Runtime: cloudfront-js-2.0
       FunctionCode: |
-        var PAGES = { '/privacy': '/privacy.html', '/privacy/': '/privacy.html', '/terms': '/terms.html', '/terms/': '/terms.html', '/admin': '/index.html', '/admin/': '/index.html' };
+        var PAGES = { '/privacy': '/privacy.html', '/privacy/': '/privacy.html', '/terms': '/terms.html', '/terms/': '/terms.html', '/admin': '/index.html', '/admin/': '/index.html', '/preview': '/index.html', '/preview/': '/index.html' };
         var CLEAN = { '/privacy.html': '/privacy', '/terms.html': '/terms' };
         function handler(event) {
           var request = event.request;
@@ -201,6 +279,11 @@ Resources:
             OriginAccessControlId: !GetAtt OriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ''
+          - Id: s3-media
+            DomainName: !GetAtt MediaBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
           - !If
             - HasApi
             - Id: api
@@ -227,10 +310,19 @@ Resources:
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt CleanUrls.FunctionMetadata.FunctionARN
-        # The API: never cached; forwards every header (login tokens), cookie and query string.
-        CacheBehaviors: !If
-          - HasApi
-          - - PathPattern: /api/*
+        CacheBehaviors:
+          # Business videos: cached at the edge (each file name is unique and never changes).
+          - PathPattern: /media/*
+            TargetOriginId: s3-media
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            Compress: false
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed "CachingOptimized"
+            ResponseHeadersPolicyId: !Ref SecurityHeaders
+          # The API: never cached; forwards every header (login tokens), cookie and query string.
+          - !If
+            - HasApi
+            - PathPattern: /api/*
               TargetOriginId: api
               ViewerProtocolPolicy: https-only
               AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
@@ -239,7 +331,7 @@ Resources:
               CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # AWS managed "CachingDisabled"
               OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # AWS managed "AllViewerExceptHostHeader"
               ResponseHeadersPolicyId: !Ref SecurityHeaders
-          - !Ref 'AWS::NoValue'
+            - !Ref 'AWS::NoValue'
         # No error-page rewrite: the website uses #hash links, and a rewrite would also turn
         # API errors (401, 403, 404) into the home page.
 
@@ -282,3 +374,9 @@ Outputs:
   BackupPolicyArn:
     Description: Attach this policy to the Elastic Beanstalk instance role (aws-elasticbeanstalk-ec2-role).
     Value: !Ref BackupAccessPolicy
+  MediaBucketName:
+    Description: Business videos bucket. Set it as MEDIA_S3_BUCKET in Elastic Beanstalk.
+    Value: !Ref MediaBucket
+  MediaPolicyArn:
+    Description: Attach this policy to the Elastic Beanstalk instance role (aws-elasticbeanstalk-ec2-role).
+    Value: !Ref MediaAccessPolicy

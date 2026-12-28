@@ -19,9 +19,10 @@ const fail = (message) => {
  * Validates and submits the "Register Your Service" form to the server.
  * `form` holds the raw field values; resolves to true when the listing was queued for review.
  */
-export const submitServiceListing = (form, photos) => submitOnce('listing', () => sendServiceListing(form, photos));
+/** `video`: null, { status: 'uploading' } or { status: 'done', key } (see VideoPicker). */
+export const submitServiceListing = (form, photos, video = null) => submitOnce('listing', () => sendServiceListing(form, photos, video));
 
-async function sendServiceListing(form, photos) {
+async function sendServiceListing(form, photos, video) {
   const s = getState();
   const key = categoryKey(s.categories, form.category);
   const is = (k) => key === k;
@@ -75,6 +76,8 @@ async function sendServiceListing(form, photos) {
   }
   if (photos.length < 2) return fail('Please add at least 2 compulsory photos (up to 5 photos allowed).');
   if (photos.length > 5) return fail('You can add a maximum of 5 photos.');
+  if (video && video.status === 'uploading') return fail('Please wait until the video has finished uploading.');
+  if (video && video.status === 'error') return fail('The video did not upload. Remove it or choose it again.');
 
   const enteredHandle = (form.contributorHandle || '').trim();
   if (!enteredHandle) {
@@ -115,6 +118,7 @@ async function sendServiceListing(form, photos) {
     bio: isCinema ? cinemaDescription : form.bio.trim(),
     mapLink: sanitizeUrl(form.mapLink),
     photos: [...photos],
+    videoKey: video && video.status === 'done' ? video.key : '',
     reviews: [],
     contributorHandle: contributor.handle,
     status: 'pending',
@@ -206,7 +210,7 @@ export function deleteListing(id) {
 }
 
 /** Admin "Edit profile" dialog save, for a service listing or a job seeker. */
-export function saveAdminEdit(type, id, rawValues) {
+export function saveAdminEdit(type, id, rawValues, { removeVideo = false } = {}) {
   const s = getState();
   const collection = type === 'listing' ? s.listings : s.jobSeekers;
   const item = collection.find((x) => x.id === id);
@@ -225,6 +229,10 @@ export function saveAdminEdit(type, id, rawValues) {
   }
   const changed = Object.keys(vals).filter((k) => String(item[k] ?? '') !== String(vals[k]));
   const updated = { ...item, ...vals };
+  if (type === 'listing' && removeVideo && item.video) {
+    updated.video = null;
+    changed.push('video removed');
+  }
   const next = collection.map((x) => (x.id === id ? updated : x));
   setState(type === 'listing' ? { listings: next } : { jobSeekers: next });
   adminSave(type === 'listing' ? 'listings' : 'jobSeekers', updated);

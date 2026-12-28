@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { deleteEmergencyContact, deleteNews, deleteServiceCentre, saveEmergencyContact, saveNews, saveServiceCentre, setNewsPublished } from '../../store/actions/adminContent';
 import { createBannerFromInquiry } from '../../store/actions/ads';
 import { deleteListing } from '../../store/actions/listings';
-import { deleteJobSeeker } from '../../store/actions/people';
+import { adminAddContributor, adminDeleteContributor, adminUpdateContributor, deleteJobSeeker } from '../../store/actions/people';
 import { openJobSeekerProfile, openListingProfile, openModal } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
 
@@ -412,27 +412,98 @@ export function InquiriesPanel({ hidden }) {
   );
 }
 
+const EMPTY_CONTRIBUTOR = { name: '', phone: '', area: '', points: 0 };
+
+/** Contributor form used for both "add" and "edit". */
+function ContributorForm({ initial, onSave, onCancel, submitLabel, idPrefix }) {
+  const [form, setForm] = useState(initial);
+  const field = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (onSave(form) && !onCancel) setForm(EMPTY_CONTRIBUTOR);
+      }}
+      className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+    >
+      <input id={`${idPrefix}-name`} required maxLength="60" placeholder="Full name" className={INPUT} {...field('name')} />
+      <input id={`${idPrefix}-phone`} required inputMode="numeric" maxLength="14" placeholder="10-digit mobile" className={INPUT} {...field('phone')} />
+      <input id={`${idPrefix}-area`} required maxLength="80" placeholder="Area / locality" className={INPUT} {...field('area')} />
+      <label className="flex items-center gap-2 text-xs font-bold text-slate-300">
+        Points
+        <input id={`${idPrefix}-points`} type="number" min="0" step="1" className={INPUT} {...field('points')} />
+      </label>
+      <div className="sm:col-span-2 flex gap-2">
+        <button type="submit" id={`${idPrefix}-save`} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl">{submitLabel}</button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="bg-darkcard border border-darkborder text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl">Cancel</button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 export function ContributorsPanel({ hidden }) {
   const contributors = useStore((s) => s.contributors);
+  const listings = useStore((s) => s.listings);
+  const [query, setQuery] = useState('');
+  const [editId, setEditId] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = contributors.filter((c) => !q || [c.name, c.handle, c.phone, c.area].some((v) => String(v || '').toLowerCase().includes(q)));
+  const listingCount = (handle) => listings.filter((l) => l.contributorHandle === handle).length;
+
   return (
-    <div id="admin-panel-contributors" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`}>
-      {contributors.length === 0 ? (
-        <div className={EMPTY}>No registered contributors yet.</div>
-      ) : (
-        contributors.map((c) => (
-          <div key={c.id || c.handle} className="apna-card bg-darkcard rounded-2xl border border-cyan-500/30 p-4 flex items-center justify-between">
-            <div>
-              <h4 className="apna-text-main font-extrabold text-white text-sm">{c.name}</h4>
-              <p className="text-xs font-bold text-cyan-400">{c.handle}</p>
-              <p className="text-xs text-slate-400 mt-0.5">📞 {c.phone} • 📍 {c.area}</p>
+    <div id="admin-panel-contributors" className={`${hidden ? 'hidden ' : ''}space-y-4`}>
+      <div className="apna-surface bg-darksurface border border-darkborder rounded-2xl p-4 sm:p-5">
+        <h3 className="apna-text-main text-sm font-extrabold text-white mb-1">➕ Add a contributor</h3>
+        <p className="text-xs text-slate-400 mb-3">For someone who registered by phone or in person. Their Contributor Name (e.g. @rahul_das_tsk07) is made automatically.</p>
+        <ContributorForm initial={EMPTY_CONTRIBUTOR} onSave={adminAddContributor} submitLabel="Add Contributor" idPrefix="contrib-new" />
+      </div>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
+        <p className="text-xs font-bold text-slate-400">{contributors.length} contributors{q ? ` • ${shown.length} match` : ''}</p>
+        <input id="contrib-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, @name, mobile or area" className={INPUT + ' sm:max-w-xs'} />
+      </div>
+      <div id="contrib-admin-list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {shown.length === 0 ? (
+          <div className={EMPTY}>{contributors.length ? 'No contributor matches your search.' : 'No registered contributors yet.'}</div>
+        ) : (
+          shown.map((c) => (
+            <div key={c.id || c.handle} className="apna-card bg-darkcard rounded-2xl border border-cyan-500/30 p-4">
+              {editId === c.id ? (
+                <>
+                  <p className="text-xs font-bold text-cyan-400 mb-2">✏️ Editing {c.handle}</p>
+                  <ContributorForm
+                    initial={{ name: c.name || '', phone: c.phone || '', area: c.area || '', points: c.points || 0 }}
+                    onSave={(form) => adminUpdateContributor(c.id, form) && (setEditId(''), true)}
+                    onCancel={() => setEditId('')}
+                    submitLabel="Save changes"
+                    idPrefix="contrib-edit"
+                  />
+                </>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="apna-text-main font-extrabold text-white text-sm break-words">{c.name}</h4>
+                      <p className="text-xs font-bold text-cyan-400 break-all">{c.handle}</p>
+                      <p className="text-xs text-slate-400 mt-0.5 break-words">📞 {c.phone} • 📍 {c.area}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{listingCount(c.handle)} listing(s) • {c.approvedCount || 0} approved{c.joinedDate ? ` • joined ${c.joinedDate}` : ''}</p>
+                    </div>
+                    <div className="text-right bg-amber-500/15 border border-amber-500/30 px-3 py-1.5 rounded-xl shrink-0">
+                      <span className="text-base font-extrabold text-amber-400 block">{c.points || 0}</span>
+                      <span className="text-[10px] text-amber-200 uppercase font-bold">Pts</span>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 mt-3">
+                    <button type="button" onClick={() => setEditId(c.id)} className="flex-1 bg-sky-500/20 hover:bg-sky-600 text-sky-300 hover:text-white font-bold py-2 rounded-xl text-xs">✏️ Edit</button>
+                    <button type="button" onClick={() => adminDeleteContributor(c.id)} className="flex-1 bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white font-bold py-2 rounded-xl text-xs">🗑️ Delete</button>
+                  </div>
+                </>
+              )}
             </div>
-            <div className="text-right bg-amber-500/15 border border-amber-500/30 px-3 py-1.5 rounded-xl">
-              <span className="text-base font-extrabold text-amber-400 block">{c.points}</span>
-              <span className="text-[10px] text-amber-200 uppercase font-bold">Pts</span>
-            </div>
-          </div>
-        ))
-      )}
+          ))
+        )}
+      </div>
     </div>
   );
 }

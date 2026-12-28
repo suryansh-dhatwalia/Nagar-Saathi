@@ -4,6 +4,7 @@ import Footer from './components/layout/Footer';
 import Header from './components/layout/Header';
 import TopBar from './components/layout/TopBar';
 import AnnouncementBar from './components/layout/AnnouncementBar';
+import ComingSoon from './components/layout/ComingSoon';
 import AdvertiseModal from './components/modals/AdvertiseModal';
 import { AdDurationModal, AdminEditModal, CategoryDeleteModal, ContributorRequiredModal, ThankYouModal } from './components/modals/AdminDialogs';
 import JobSeekerModal from './components/modals/JobSeekerModal';
@@ -50,6 +51,30 @@ export default function App() {
   const activeTab = useStore((s) => s.activeTab);
   // The admin panel is a separate workspace: none of the public website's bars, menu or footer.
   const onAdmin = activeTab === 'admin';
+  const dataStatus = useStore((s) => s.dataStatus);
+  const comingSoon = useStore((s) => s.comingSoon.enabled);
+  const previewAccess = useStore((s) => !!(s.serverMeta && s.serverMeta.previewAccess) || s.isAdminUnlocked);
+
+  // Until the server answers we do not know whether Coming Soon is on, so show a plain splash
+  // rather than flashing the real website. /admin always opens normally.
+  if (!onAdmin && dataStatus === 'loading') {
+    return (
+      <>
+        <Toaster />
+        <div id="site-splash" className="min-h-screen flex items-center justify-center">
+          <div className="w-10 h-10 rounded-full border-4 border-emerald-500 border-t-transparent animate-spin" aria-label="Loading" />
+        </div>
+      </>
+    );
+  }
+  if (!onAdmin && comingSoon && !previewAccess) {
+    return (
+      <>
+        <Toaster />
+        <ComingSoon />
+      </>
+    );
+  }
 
   return (
     <>

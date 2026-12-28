@@ -1,8 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { isVideoKey } from '../media.js';
 import { accountSummary, deleteAccount, describeCounts } from '../accounts.js';
 import { checkPassword, hashPassword, passwordProblem, rateLimiter } from '../auth.js';
 import { exportBackup, restoreBackup, cleanEvent } from '../backup.js';
-import { ADMIN_SETTINGS, COLLECTIONS, DEFAULT_SETTING_MAX_BYTES, HttpError, ID_PATTERN, SETTING_MAX_BYTES } from '../collections.js';
+import { ADMIN_SETTINGS, COLLECTIONS, DEFAULT_SETTING_MAX_BYTES, HttpError, ID_PATTERN, SERVER_SETTINGS, SETTING_MAX_BYTES } from '../collections.js';
 import { ROLES, ROLE_NAMES, canEditCollection, canEditSetting } from '../permissions.js';
 import { body, str } from '../util.js';
 
@@ -28,7 +29,7 @@ const accountView = (row) => ({
 });
 
 /** Admin login and everything the admin panel changes. */
-export function adminRoutes(api, { repo, tokens, sessions, viewerOf, requireAdmin, requireSuper, config, limit, backups }) {
+export function adminRoutes(api, { repo, tokens, sessions, viewerOf, requireAdmin, requireSuper, config, limit, backups, media }) {
   const shortLock = rateLimiter(MAX_FAILED_LOGINS - 1, LOCKOUT_MS);
   const hourlyLock = rateLimiter(HOURLY_FAILED_LOGINS, 60 * 60 * 1000);
   const lockedOut = new Map(); // ip → time the lock ends
@@ -266,13 +267,25 @@ export function adminRoutes(api, { repo, tokens, sessions, viewerOf, requireAdmi
     const name = await collectionOf(req);
     const record = body(req);
     if (record.id !== req.params.id) throw new HttpError(400, 'Record id does not match the URL.');
+    let removedVideo = '';
+    if (name === 'listings') {
+      // The admin may keep or remove a listing's video, but never point it at another file.
+      const old = await repo.get('listings', record.id);
+      const oldVideo = old && old.video && isVideoKey(old.video.key) ? old.video : null;
+      if (record.video && (!oldVideo || record.video.key !== oldVideo.key)) throw new HttpError(400, 'A video can only be added from the listing form.');
+      record.video = record.video ? oldVideo : null;
+      if (oldVideo && !record.video) removedVideo = oldVideo.key;
+    }
     await repo.upsert(name, record);
+    if (removedVideo) await media.remove(removedVideo);
     res.json({ ok: true });
   });
 
   api.delete('/admin/collections/:collection/:id', requireAdmin, async (req, res) => {
     const name = await collectionOf(req);
+    const old = name === 'listings' ? await repo.get('listings', req.params.id) : null;
     await repo.remove(name, req.params.id);
+    if (old && old.video) await media.remove(old.video.key);
     res.status(204).end();
   });
 
@@ -286,9 +299,17 @@ export function adminRoutes(api, { repo, tokens, sessions, viewerOf, requireAdmi
     res.json({ ok: true });
   });
 
+  /** Coming Soon: makes a new secret preview link. Older links (and browsers that used them) stop working. */
+  api.post('/admin/preview-key', requireSuper, async (req, res) => {
+    const key = randomBytes(12).toString('base64url');
+    await repo.setSetting('previewKey', key);
+    await audit(req, 'Coming Soon preview link changed', 'Older preview links no longer work');
+    res.json({ key });
+  });
+
   api.put('/admin/settings/:key', requireAdmin, async (req, res) => {
     const key = req.params.key;
-    if (!ADMIN_SETTINGS.includes(key) || key === 'lastAutoBackupAt') throw new HttpError(404, 'Unknown setting.');
+    if (!ADMIN_SETTINGS.includes(key) || SERVER_SETTINGS.includes(key)) throw new HttpError(404, 'Unknown setting.');
     if (!canEditSetting(await viewerOf(req), key)) throw new HttpError(403, 'Your admin role cannot change this.', 'forbidden');
     const value = body(req).value;
     const max = SETTING_MAX_BYTES[key] || DEFAULT_SETTING_MAX_BYTES;

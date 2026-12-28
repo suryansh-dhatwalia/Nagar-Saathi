@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { uploadVideo } from '../../lib/api';
 import { CAT, PROVIDER_CONFIG } from '../../constants/categories';
 import { categoryKey } from '../../lib/categories';
 import { subCategoriesOf, subCategoryLabel } from '../../lib/cms';
@@ -85,6 +86,121 @@ function labelsFor(key, city) {
 
 const toggleIn = (list, value, on) => (on ? [...list, value] : list.filter((v) => v !== value));
 
+const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+const MAX_VIDEO_SECONDS = 180;
+
+/** Reads a video file's length in seconds (0 when the browser cannot tell). */
+function videoSeconds(file) {
+  return new Promise((resolve) => {
+    const el = document.createElement('video');
+    const url = URL.createObjectURL(file);
+    const done = (value) => {
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    el.preload = 'metadata';
+    el.onloadedmetadata = () => done(Number.isFinite(el.duration) ? el.duration : 0);
+    el.onerror = () => done(0);
+    el.src = url;
+  });
+}
+
+/**
+ * Optional business video. It uploads as soon as it is chosen (with a progress bar), so the
+ * form itself still submits quickly. `video`: null | { status: 'uploading'|'done'|'error', ... }.
+ */
+function VideoPicker({ video, setVideo, maxMb }) {
+  const abortRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const clear = () => {
+    if (abortRef.current) abortRef.current.abort();
+    abortRef.current = null;
+    if (video && video.previewUrl) URL.revokeObjectURL(video.previewUrl);
+    setVideo(null);
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  const handleSelect = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!VIDEO_TYPES.includes(file.type)) {
+      event.target.value = '';
+      return showToast('Please choose an MP4, WebM or MOV video.', 'error');
+    }
+    if (file.size > maxMb * 1024 * 1024) {
+      event.target.value = '';
+      return showToast(`The video is ${(file.size / 1024 / 1024).toFixed(0)} MB. The limit is ${maxMb} MB: please choose a shorter video.`, 'error');
+    }
+    const seconds = await videoSeconds(file);
+    if (seconds > MAX_VIDEO_SECONDS) {
+      event.target.value = '';
+      return showToast(`The video is ${Math.round(seconds / 60)} minutes long. Please keep it under ${MAX_VIDEO_SECONDS / 60} minutes.`, 'error');
+    }
+    if (video) clear();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const previewUrl = URL.createObjectURL(file);
+    const base = { name: file.name, sizeMb: file.size / 1024 / 1024, previewUrl };
+    setVideo({ ...base, status: 'uploading', progress: 0 });
+    try {
+      const key = await uploadVideo(file, {
+        signal: controller.signal,
+        onProgress: (progress) => setVideo((v) => (v && v.previewUrl === previewUrl ? { ...v, progress } : v)),
+      });
+      setVideo((v) => (v && v.previewUrl === previewUrl ? { ...v, status: 'done', progress: 1, key } : v));
+    } catch (error) {
+      if (error.code === 'aborted') return;
+      setVideo((v) => (v && v.previewUrl === previewUrl ? { ...v, status: 'error' } : v));
+      showToast(error.message, 'error');
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+    }
+  };
+
+  return (
+    <div id="reg-video-box" className="bg-violet-950/30 border border-violet-500/30 rounded-xl p-3.5 space-y-2">
+      <label className="block text-xs font-extrabold text-violet-300">
+        🎬 Business Video <span className="font-semibold text-slate-400">(optional • up to {maxMb} MB, under {MAX_VIDEO_SECONDS / 60} minutes)</span>
+      </label>
+      {!video && (
+        <input
+          ref={inputRef}
+          type="file"
+          id="reg-video-input"
+          accept="video/mp4,video/webm,video/quicktime"
+          onChange={handleSelect}
+          className="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-violet-600 file:text-white cursor-pointer bg-darksurface border border-darkborder rounded-xl p-1.5"
+        />
+      )}
+      {video && (
+        <div className="space-y-2">
+          <video src={video.previewUrl} controls playsInline preload="metadata" className="w-full max-h-56 rounded-lg bg-black" />
+          <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] text-slate-300 break-all">{video.name} • {video.sizeMb.toFixed(1)} MB</p>
+              <div className="h-2 mt-1 bg-darkcard rounded-full overflow-hidden">
+                <div
+                  id="reg-video-progress"
+                  className={`h-full transition-all ${video.status === 'error' ? 'bg-rose-500' : video.status === 'done' ? 'bg-emerald-500' : 'bg-violet-500'}`}
+                  style={{ width: `${Math.round((video.progress || 0) * 100)}%` }}
+                />
+              </div>
+              <p id="reg-video-status" className={`text-[11px] font-bold mt-1 ${video.status === 'error' ? 'text-rose-400' : video.status === 'done' ? 'text-emerald-400' : 'text-violet-300'}`}>
+                {video.status === 'done' ? '✔ Video uploaded' : video.status === 'error' ? '✖ Upload failed: remove it and try again' : `Uploading… ${Math.round((video.progress || 0) * 100)}%`}
+              </p>
+            </div>
+            <button type="button" id="reg-video-remove" onClick={clear} className="shrink-0 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-2 rounded-lg">
+              {video.status === 'uploading' ? 'Cancel' : 'Remove'}
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="text-[11px] text-slate-400">The admin checks the video together with your listing before it goes live.</p>
+    </div>
+  );
+}
+
 function PhotoPicker({ photos, setPhotos }) {
   const count = photos.length;
   const handleSelect = (event) => {
@@ -163,6 +279,8 @@ export default function ServiceModal() {
 
   const [fields, setFields] = useState(EMPTY_FIELDS);
   const [photos, setPhotos] = useState([]);
+  const [video, setVideo] = useState(null);
+  const videoConfig = useStore((s) => (s.serverMeta && s.serverMeta.video) || null);
   const [lastNonce, setLastNonce] = useState(null);
 
   // The select falls back to the first category when its value no longer exists (e.g. after a rename).
@@ -191,9 +309,11 @@ export default function ServiceModal() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (await submitServiceListing({ ...fields, category }, photos)) {
+    if (await submitServiceListing({ ...fields, category }, photos, video)) {
       setFields(EMPTY_FIELDS);
       setPhotos([]);
+      if (video && video.previewUrl) URL.revokeObjectURL(video.previewUrl);
+      setVideo(null);
     }
   };
 
@@ -452,6 +572,7 @@ export default function ServiceModal() {
           </div>
           {/* Add Photos (2 Compulsory, Up to 5 Max) */}
           <PhotoPicker photos={photos} setPhotos={setPhotos} />
+          {videoConfig && videoConfig.enabled && <VideoPicker video={video} setVideo={setVideo} maxMb={videoConfig.maxMb} />}
           <div className="bg-cyan-950/40 border border-cyan-500/30 rounded-xl p-3.5">
             <label className="block text-xs font-extrabold text-cyan-300 mb-1">
               🤝 Unique Contributor Name <span className="text-rose-400">*</span>

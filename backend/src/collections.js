@@ -34,7 +34,7 @@ export const LISTING_FIELDS = [
   'schoolEstablishedDate', 'cameraWorkType', 'cameraServices', 'driverDayAmount', 'astrologerClientVisit',
   'courierClientPickup', 'cinemaBookMyShow', 'cinemaSeatTypes', 'providerName', 'templeOpenTime',
   'templeCloseTime', 'templeDayClosed', 'templeBreakStart', 'templeBreakEnd', 'locality', 'phone', 'bio',
-  'mapLink', 'photos', 'contributorHandle', 'status',
+  'mapLink', 'photos', 'video', 'contributorHandle', 'status',
 ];
 export const JOB_SEEKER_FIELDS = [
   'id', 'city', 'name', 'address', 'qualification', 'drivingLicence', 'phone', 'languages', 'pastJobInfo',
@@ -262,9 +262,11 @@ export function publicReview(review, viewer) {
  */
 export const PUBLIC_SETTINGS = [
   'adPricing', 'features', 'categoryOverrides', 'garmentOptions', 'mistriContact', 'googleClientId',
-  'siteContent', 'cities', 'localities', 'cityGuide', 'newsTags', 'centreCategories', 'forumCategories', 'quickSearches', 'subCategories', 'homeCategories',
+  'siteContent', 'cities', 'localities', 'cityGuide', 'newsTags', 'centreCategories', 'forumCategories', 'quickSearches', 'subCategories', 'homeCategories', 'comingSoon',
 ];
-export const ADMIN_SETTINGS = [...PUBLIC_SETTINGS, 'lastBackupAt', 'lastAutoBackupAt'];
+export const ADMIN_SETTINGS = [...PUBLIC_SETTINGS, 'lastBackupAt', 'lastAutoBackupAt', 'previewKey'];
+/** Settings the server writes itself; the admin "save setting" route refuses them. */
+export const SERVER_SETTINGS = ['lastAutoBackupAt', 'previewKey'];
 /** Largest value per setting (bytes). The logo lives in siteContent; the rest are small. */
 export const SETTING_MAX_BYTES = { siteContent: 900 * KB, cityGuide: 600 * KB };
 export const DEFAULT_SETTING_MAX_BYTES = 200 * KB;

@@ -1,15 +1,36 @@
 import { cleanEvent } from '../backup.js';
 import { HttpError, JOB_SEEKER_FIELDS, publicView, LISTING_FIELDS, WELFARE_FIELDS } from '../collections.js';
 import { ROLE_NAMES, permissionsOf } from '../permissions.js';
+import { timingSafeEqual } from 'node:crypto';
+import { readCookie } from '../sessions.js';
 import { body, donationDate, formFields, httpUrl, idOr, makeId, photoList, required, str, todayDisplayDate } from '../util.js';
 
 const WELFARE_LABELS = { donate_blood: '🩸 Blood Donor', need_blood: '🆘 Urgent Blood Request', need_help: '🆘 Help Request' };
 const MINUTE = 60 * 1000;
+const PREVIEW_COOKIE = 'ns_preview';
+const PREVIEW_DAYS = 180;
+
+function sameSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
 const HOUR = 60 * MINUTE;
 
 /** Routes anyone can call: reading the site, and the public forms (all saved as "pending"). */
-export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientId }) {
+export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientId, media }) {
   const submitLimit = limit('submit', 30, 10 * MINUTE, 'Too many submissions from your network. Please try again in a few minutes.');
+  const videoLimit = limit('video', 8, HOUR, 'Too many video uploads from your network. Please try again later.');
+  const previewLimit = limit('preview', 10, 10 * MINUTE, 'Too many tries. Please wait a few minutes.');
+
+  /** Whether this browser opened the current secret preview link (only matters in Coming Soon mode). */
+  async function hasPreviewAccess(req) {
+    const given = readCookie(req, PREVIEW_COOKIE);
+    if (!given) return false;
+    const { previewKey } = await repo.getSettings(['previewKey']);
+    return sameSecret(given, previewKey);
+  }
 
   async function insertNew(name, record, logAction) {
     if (!(await repo.upsert(name, record, { insertOnly: true }))) throw new HttpError(409, 'This record already exists.');
@@ -36,6 +57,10 @@ export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientI
       // The Client ID the server verifies sign-ins against (GOOGLE_CLIENT_ID, else the admin setting),
       // so the website's Google button always uses the same one.
       googleClientId: await googleClientId(),
+      // Business video uploads: whether they are on, the size limit and where videos are served.
+      video: { enabled: media.enabled, maxMb: Math.round(media.maxBytes / 1024 / 1024), base: media.publicBase },
+      // Coming Soon mode: true when this browser may see the real website anyway.
+      previewAccess: viewer.admin || (await hasPreviewAccess(req)),
     };
     res.json(data);
   });
@@ -55,11 +80,46 @@ export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientI
       category: required(str(input.category, 200), 'Category is required.'),
       phone: str(input.phone, 40),
       photos: photoList(input.photos, { min: 2, max: 5, message: 'Please add 2 to 5 photos.' }),
+      // Only a video this server handed out an upload link for; never one named by the browser.
+      video: input.videoKey ? await media.claim(String(input.videoKey)) : null,
       contributorHandle: rows[0].data.handle,
       reviews: [],
       status: 'pending',
     };
     res.status(201).json(await insertNew('listings', listing, 'Public: service submitted for review'));
+  });
+
+  // ---------- Business videos ----------
+
+  /** Step 1: the browser asks where to upload (a short-lived link). */
+  api.post('/media/upload-ticket', videoLimit, async (req, res) => {
+    const input = body(req);
+    res.json(await media.uploadTicket({ type: String(input.type || ''), size: Number(input.size) }));
+  });
+
+  /** Local development only: the upload itself (in production it goes straight to S3). */
+  api.put('/media/upload/*key', async (req, res) => {
+    await media.receiveLocal(req, req.params.key.join('/'));
+    res.status(204).end();
+  });
+
+  /** Local development only: plays a listing video (CloudFront serves /media/ in production). */
+  api.get('/media/*key', (req, res, next) => {
+    const file = media.localFile(req.params.key.join('/'));
+    if (!file) return next();
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.sendFile(file);
+  });
+
+  // ---------- Coming Soon preview link ----------
+
+  /** Opening the secret preview link: a right key lets this browser see the real website. */
+  api.post('/preview', previewLimit, async (req, res) => {
+    const key = str(body(req).key, 100);
+    const { previewKey } = await repo.getSettings(['previewKey']);
+    if (!key || !sameSecret(key, previewKey)) throw new HttpError(403, 'This preview link is not valid any more. Ask the admin for the new one.');
+    res.append('Set-Cookie', `${PREVIEW_COOKIE}=${encodeURIComponent(key)}; ${['Path=/api', 'HttpOnly', 'SameSite=Lax', config.secureCookies ? 'Secure' : '', `Max-Age=${PREVIEW_DAYS * 86400}`].filter(Boolean).join('; ')}`);
+    res.json({ ok: true });
   });
 
   // ---------- Job seekers ----------

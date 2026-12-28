@@ -73,3 +73,26 @@ export function sendBeacon(path, body) {
   if (navigator.sendBeacon && navigator.sendBeacon(BASE + path, blob)) return;
   fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {});
 }
+
+/**
+ * Uploads a business video: asks the server for an upload link, then sends the file straight
+ * there (S3 in production) with progress. Resolves to the upload key the listing form sends.
+ * `onProgress(0..1)`; abort with `signal`.
+ */
+export async function uploadVideo(file, { onProgress, signal } = {}) {
+  const ticket = await api.post('/media/upload-ticket', { type: file.type, size: file.size });
+  // Local development links are relative to the API ("/api/media/upload/..."); S3 links are absolute.
+  const url = /^https?:\/\//.test(ticket.url) ? ticket.url : BASE.replace(/\/api$/, '') + ticket.url;
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(ticket.method || 'PUT', url);
+    Object.entries(ticket.headers || {}).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError('The video upload failed (' + xhr.status + '). Please try again.', xhr.status)));
+    xhr.onerror = () => reject(new ApiError('The video upload failed. Check your internet connection and try again.', 0));
+    xhr.onabort = () => reject(new ApiError('Upload cancelled.', 0, 'aborted'));
+    if (signal) signal.addEventListener('abort', () => xhr.abort(), { once: true });
+    xhr.send(file);
+  });
+  return ticket.key;
+}

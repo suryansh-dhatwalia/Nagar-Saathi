@@ -101,6 +101,14 @@ export const DEFAULT_HOME_CATEGORIES = [
   'Rent a Car', 'Readymade Garments', 'Schools', 'Physiotherapist', 'Movers and Packers',
 ];
 
+/** Coming Soon mode (Admin → Site Controls). While on, only people with the preview link see the site. */
+export const DEFAULT_COMING_SOON = {
+  enabled: false,
+  title: 'Coming Soon',
+  message: 'Your city’s new home for trusted local services, news, jobs and help is almost ready. We are adding the final touches: see you very soon!',
+  launchText: '',
+};
+
 export function cmsFromSettings(settings = {}) {
   const lists = {};
   Object.keys(DEFAULT_LISTS).forEach((key) => {
@@ -122,6 +130,8 @@ export function cmsFromSettings(settings = {}) {
     lists,
     subCategories,
     homeCategories: stringList(settings.homeCategories) || [...DEFAULT_HOME_CATEGORIES],
+    comingSoon: { ...DEFAULT_COMING_SOON, ...(isObject(settings.comingSoon) ? settings.comingSoon : {}) },
+    previewKey: typeof settings.previewKey === 'string' ? settings.previewKey : '',
   };
 }
 

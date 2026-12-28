@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { videoSrc } from '../../lib/media';
 import { CAT, PROVIDER_CONFIG } from '../../constants/categories';
 import { formatINR, onlyDigits, stars } from '../../lib/format';
 import { shareProfile } from '../../lib/share';
@@ -49,14 +50,22 @@ function ListingHeader({ item }) {
 
 function ListingBody({ item }) {
   const catKey = useCatKey();
+  const meta = useStore((s) => s.serverMeta);
   const activeCity = useStore((s) => s.activeCity);
   const mapsOn = useFeature('maps');
   const key = catKey(item.category);
   const photos = Array.isArray(item.photos) ? item.photos : [];
+  const videoUrl = videoSrc(item.video, meta);
   const provider = PROVIDER_CONFIG[key];
 
   return (
     <>
+      {videoUrl && (
+        <div className="space-y-1.5">
+          <span className="text-xs font-bold text-slate-400 block">🎬 Business Video</span>
+          <video id="profile-video" src={videoUrl} controls playsInline preload="metadata" className="w-full max-h-80 rounded-xl bg-black border border-darkborder" />
+        </div>
+      )}
       {photos.length > 0 && (
         <div className="space-y-1.5">
           <span className="text-xs font-bold text-slate-400 block">Uploaded Photos ({photos.length})</span>

@@ -6,6 +6,7 @@ import { publicRoutes } from './routes/public.js';
 import { userRoutes } from './routes/user.js';
 import { createSessions } from './sessions.js';
 import { createBackupStore } from './autoBackup.js';
+import { createMediaStore } from './media.js';
 
 /**
  * Builds the Express app. Dependencies are passed in so tests can use an in-memory
@@ -16,6 +17,7 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
   const tokens = createTokens(config.jwtSecret);
   const sessions = createSessions(repo, config);
   const backups = providedBackups || createBackupStore({ repo, config });
+  const media = createMediaStore({ config });
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -117,7 +119,7 @@ export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = ve
     return clientIdCache.value;
   }
 
-  const ctx = { config, repo, tokens, sessions, verifyGoogle, googleClientId, viewerOf, requireAdmin, requireSuper, requireUser, limit, dbKind, backups };
+  const ctx = { config, repo, tokens, sessions, verifyGoogle, googleClientId, viewerOf, requireAdmin, requireSuper, requireUser, limit, dbKind, backups, media };
 
   const api = express.Router();
   api.get('/health', (req, res) => res.json({ ok: true, database: dbKind, time: new Date().toISOString() }));

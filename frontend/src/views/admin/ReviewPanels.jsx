@@ -1,10 +1,37 @@
 import { approveListing, deleteListing } from '../../store/actions/listings';
 import { approveJobSeeker, approveWelfare, deleteJobSeeker, deleteWelfareSubmission } from '../../store/actions/people';
-import { openModal } from '../../store/actions/ui';
+import { openModal, openPhotoViewer } from '../../store/actions/ui';
+import { videoSrc } from '../../lib/media';
 import { useStore } from '../../store/store';
 
 const EMPTY = 'col-span-full bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400';
 const openAdminEdit = (type, id) => openModal('adminEdit', { type, id });
+
+
+/** Photos (tap to enlarge) and the business video, so the admin checks them before approving. */
+function PendingMedia({ item }) {
+  const meta = useStore((s) => s.serverMeta);
+  const photos = Array.isArray(item.photos) ? item.photos : [];
+  const videoUrl = videoSrc(item.video, meta);
+  if (!photos.length && !videoUrl) return null;
+  return (
+    <div className="pending-media space-y-2 mb-4">
+      {photos.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {photos.map((src, i) => (
+            <img key={i} src={src} alt={`${item.name} photo ${i + 1}`} onClick={() => openPhotoViewer(photos, i)} className="w-20 h-20 object-cover rounded-lg border border-darkborder shrink-0 cursor-zoom-in" />
+          ))}
+        </div>
+      )}
+      {videoUrl && (
+        <div>
+          <p className="text-[11px] font-bold text-violet-300 mb-1">🎬 Business video: please watch before approving</p>
+          <video src={videoUrl} controls playsInline preload="metadata" className="pending-video w-full max-h-56 rounded-lg bg-black" />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function GarmentTags({ item }) {
   const items = item.garmentItems || [];
@@ -36,7 +63,8 @@ export function PendingServicesPanel({ hidden }) {
                   <p className="text-[11px] font-bold text-cyan-400 mb-2">🤝 Contributor: {item.contributorHandle} (+10 Pts on Approval)</p>
                 )}
                 <GarmentTags item={item} />
-                <p className="apna-text-sub text-xs text-slate-300 mb-4">{item.bio}</p>
+                <p className="apna-text-sub text-xs text-slate-300 mb-3">{item.bio}</p>
+                <PendingMedia item={item} />
               </div>
               <div className="flex gap-2">
                 <button onClick={() => approveListing(item.id)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-3 rounded-xl text-xs transition">

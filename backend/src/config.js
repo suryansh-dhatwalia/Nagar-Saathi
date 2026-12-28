@@ -90,6 +90,13 @@ export function loadConfig(overrides = {}) {
     backupPrefix: env.BACKUP_S3_PREFIX || 'backups/',
     backupKeep: Number(env.BACKUP_KEEP) || 14,
     awsRegion: env.AWS_REGION || env.AWS_DEFAULT_REGION || '',
+    /** Business videos. Production needs MEDIA_S3_BUCKET (served by CloudFront at /media/). */
+    videoUploads: env.VIDEO_UPLOADS !== 'false',
+    videoMaxBytes: (Number(env.VIDEO_MAX_MB) || 50) * 1024 * 1024,
+    mediaBucket: (env.MEDIA_S3_BUCKET || '').trim(),
+    mediaPrefix: env.MEDIA_S3_PREFIX || 'media/',
+    mediaPublicBase: (env.MEDIA_PUBLIC_BASE || '').trim(),
+    mediaDir: env.MEDIA_DIR || join(LOCAL_DATA_DIR, 'media'),
     ...overrides,
   };
 }

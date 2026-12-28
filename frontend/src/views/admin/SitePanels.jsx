@@ -15,6 +15,8 @@ import {
   toggleTestimonial,
 } from '../../store/actions/adminContent';
 import { saveGoogleClientId } from '../../store/actions/auth';
+import { newPreviewKey, saveComingSoon } from '../../store/actions/cms';
+import { showToast } from '../../store/actions/toast';
 import { useStore } from '../../store/store';
 
 const SMALL_INPUT = 'apna-input px-3 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-white';
@@ -28,9 +30,88 @@ function FeatureSwitch({ id, name }) {
   );
 }
 
+// ---------- Coming Soon mode ----------
+
+/** Coming Soon page for the public, with a secret preview link that opens the real website. */
+function ComingSoonCard() {
+  const saved = useStore((s) => s.comingSoon);
+  const previewKey = useStore((s) => s.previewKey);
+  const [form, setForm] = useState(null); // null = not edited
+  const [busy, setBusy] = useState(false);
+  const page = form || saved;
+  const link = previewKey ? `${window.location.origin}/preview?key=${previewKey}` : '';
+  const set = (key) => (e) => setForm({ ...page, [key]: e.target.value });
+
+  const save = async (next) => {
+    setBusy(true);
+    if (await saveComingSoon(next)) setForm(null);
+    setBusy(false);
+  };
+  const toggle = async () => {
+    const turningOn = !saved.enabled;
+    if (turningOn && !window.confirm('Turn ON Coming Soon?\n\nVisitors will see only the Coming Soon page. You (logged in here) and anyone who opened the preview link still see the full website.')) return;
+    if (turningOn && !previewKey) await newPreviewKey();
+    await save({ ...page, enabled: turningOn });
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast('Preview link copied.', 'success');
+    } catch {
+      window.prompt('Copy this preview link:', link);
+    }
+  };
+  const INPUT = 'apna-input w-full px-3 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm text-white';
+
+  return (
+    <div id="coming-soon-card" className={`apna-surface bg-darksurface rounded-2xl p-4 sm:p-5 border ${saved.enabled ? 'border-amber-500' : 'border-darkborder'}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="apna-text-main text-base font-extrabold text-white">🚧 Coming Soon page</h3>
+          <p className="text-xs text-slate-400 mt-1 max-w-2xl">ON: everyone opening the website sees only a Coming Soon page. People with the secret preview link (and you, logged in here) see the full website. OFF: the website is open to everyone.</p>
+        </div>
+        <button type="button" id="coming-soon-toggle" onClick={toggle} disabled={busy} className={`shrink-0 font-extrabold text-sm px-4 py-2.5 rounded-xl ${saved.enabled ? 'bg-amber-500 text-slate-950' : 'bg-slate-600 text-white'}`}>
+          {saved.enabled ? '🚧 ON: click to open the website' : 'OFF: click to show Coming Soon'}
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+        <label className="block text-xs font-bold text-slate-300">Big title<input id="coming-soon-title-input" maxLength="60" value={page.title} onChange={set('title')} className={INPUT + ' mt-1'} /></label>
+        <label className="block text-xs font-bold text-slate-300">Launch note (optional)<input id="coming-soon-launch-input" maxLength="80" placeholder="e.g. Launching 26 January 2027" value={page.launchText} onChange={set('launchText')} className={INPUT + ' mt-1'} /></label>
+        <label className="block text-xs font-bold text-slate-300 md:col-span-2">Message<textarea id="coming-soon-message-input" rows="3" maxLength="600" value={page.message} onChange={set('message')} className={INPUT + ' mt-1'} /></label>
+      </div>
+      <p className="text-[11px] text-slate-400 mt-2">The page also shows your logo, name, tagline, helpdesk phone, WhatsApp, email and social links from Branding & Contact.</p>
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button type="button" id="coming-soon-save" onClick={() => save(page)} disabled={busy || !form} className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl">Save text</button>
+        {form && <button type="button" onClick={() => setForm(null)} className="bg-darkcard border border-darkborder text-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl">Undo</button>}
+      </div>
+      <div className="mt-4 bg-darkcard border border-darkborder rounded-xl p-3">
+        <p className="text-xs font-bold text-slate-300">🔑 Secret preview link (opens the full website while Coming Soon is ON)</p>
+        {link ? (
+          <p id="coming-soon-link" className="mt-1 text-xs text-emerald-300 break-all select-all">{link}</p>
+        ) : (
+          <p className="mt-1 text-xs text-slate-400">No link yet: one is made when you turn Coming Soon on, or click “Make a new link”.</p>
+        )}
+        <div className="flex flex-wrap gap-2 mt-2">
+          {link && <button type="button" id="coming-soon-copy" onClick={copy} className="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 py-2 rounded-lg">📋 Copy link</button>}
+          <button
+            type="button"
+            id="coming-soon-new-link"
+            onClick={() => (!link || window.confirm('Make a new link? Everyone using the old link will see the Coming Soon page again.')) && newPreviewKey()}
+            className="bg-darksurface border border-darkborder text-slate-200 text-xs font-bold px-3 py-2 rounded-lg"
+          >
+            🔄 Make a new link
+          </button>
+        </div>
+        <p className="text-[11px] text-slate-500 mt-2">Share it only with your team. Each browser opens it once and then remembers it. Making a new link cuts off everyone who used the old one.</p>
+      </div>
+    </div>
+  );
+}
+
 export function ControlsPanel({ hidden }) {
   return (
     <div id="admin-panel-controls" className={`${hidden ? 'hidden ' : ''}space-y-3`}>
+      <ComingSoonCard />
       <div className="apna-surface bg-darksurface border border-emerald-500/40 rounded-2xl p-4 sm:p-5">
         <h3 className="apna-text-main text-base font-extrabold text-white">⚙️ Site Controls</h3>
         <p className="apna-text-sub text-xs text-slate-400 mt-1">Switch features on or off. Changes apply to the website immediately.</p>

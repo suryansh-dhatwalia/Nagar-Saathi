@@ -29,6 +29,22 @@ async function saveSetting(key, value, stateKey, stateValue, message, detail = '
   }
 }
 
+export const saveComingSoon = (page) =>
+  saveSetting('comingSoon', page, 'comingSoon', page, page.enabled ? 'Coming Soon mode is ON' : 'Coming Soon mode is OFF: the website is open to everyone');
+
+/** Makes a new secret preview link; older links stop working. Resolves to the new key or ''. */
+export async function newPreviewKey() {
+  try {
+    const { key } = await api.post('/admin/preview-key');
+    setState({ previewKey: key });
+    showToast('New preview link made. Old links no longer work.', 'success');
+    return key;
+  } catch (error) {
+    handleRemoteError(error);
+    return '';
+  }
+}
+
 export const saveSiteContent = (content) => saveSetting('siteContent', content, 'siteContent', content, 'Website content saved');
 
 export const saveCities = (cities) => saveSetting('cities', cities, 'cities', cities, 'Cities saved', cities.map((c) => c.value).join(', '));

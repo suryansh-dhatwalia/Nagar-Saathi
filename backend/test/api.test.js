@@ -6,6 +6,12 @@ import { loadConfig } from '../src/config.js';
 import { migrate, openDatabase } from '../src/db.js';
 import { SignJWT } from 'jose';
 import { createRepository } from '../src/repository.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Test videos go to a throwaway folder, never the real local data folder.
+const MEDIA_DIR = mkdtempSync(join(tmpdir(), 'ns-media-'));
 
 // In-memory PostgreSQL (PGlite) and a fake Google verifier: credential "google:<email>".
 const fakeGoogle = async (credential) => {
@@ -51,7 +57,7 @@ async function startServer(config) {
 // `production: false` keeps the tests independent of the machine's NODE_ENV (with
 // NODE_ENV=production, the production checks used to stop the tests before they started).
 const testConfig = (extra = {}) =>
-  loadConfig({ production: false, jwtSecret: 'x'.repeat(40), allowAdminSetup: true, adminSetupCode: '', trustProxy: 0, corsOrigins: [], ...extra });
+  loadConfig({ production: false, jwtSecret: 'x'.repeat(40), allowAdminSetup: true, adminSetupCode: '', trustProxy: 0, corsOrigins: [], mediaDir: MEDIA_DIR, ...extra });
 
 before(async () => {
   db = await openDatabase({ dataDir: 'memory://' });
@@ -75,7 +81,7 @@ describe('NagarSaathi API', () => {
     const { status, json } = await call('GET', '/data');
     assert.equal(status, 200);
     assert.equal(json.emergencyContacts.length, 5);
-    assert.deepEqual(json.meta, { admin: false, adminAccount: null, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false, googleClientId: '' });
+    assert.deepEqual(json.meta, { admin: false, adminAccount: null, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false, googleClientId: '', video: { enabled: true, maxMb: 50, base: '/api/media/' }, previewAccess: false });
   });
 
   test('first-time admin setup works once', async () => {
@@ -588,6 +594,78 @@ describe('NagarSaathi API', () => {
     assert.equal((await call('PUT', '/admin/settings/siteContent', { body: { value: content } })).status, 401);
     assert.equal((await call('PUT', '/admin/settings/siteContent', { admin, body: { value: { logo: 'x'.repeat(1000 * 1024) } } })).status, 413);
     assert.equal((await call('PUT', '/admin/settings/lastAutoBackupAt', { admin, body: { value: '2000-01-01' } })).status, 404);
+  });
+
+  test('business videos: upload link, upload, listing, playback, removal', async () => {
+    const origin = base.replace(/\/api$/, '');
+    const bytes = Buffer.alloc(4096, 7);
+    assert.equal((await call('POST', '/media/upload-ticket', { body: { type: 'image/png', size: 10 } })).status, 400);
+    assert.equal((await call('POST', '/media/upload-ticket', { body: { type: 'video/mp4', size: 51 * 1024 * 1024 } })).status, 413);
+    const ticket = await call('POST', '/media/upload-ticket', { body: { type: 'video/mp4', size: bytes.length } });
+    assert.equal(ticket.status, 200);
+    assert.match(ticket.json.key, /^videos\/unclaimed\/[0-9a-f-]{36}\.mp4$/);
+    const put = (url, data, type = 'video/mp4') => fetch(origin + url, { method: 'PUT', headers: { 'Content-Type': type }, body: data });
+    // A changed signature, a wrong type, or more bytes than announced are refused.
+    assert.equal((await put(ticket.json.url.replace(/sig=[^&]+/, 'sig=forged'), bytes)).status, 403);
+    assert.equal((await put(ticket.json.url, bytes, 'video/webm')).status, 400);
+    const oversize = await put(ticket.json.url, Buffer.alloc(bytes.length + 10)).catch(() => null); // the server hangs up
+    assert.ok(!oversize || oversize.status !== 204);
+    assert.equal((await put(ticket.json.url, bytes)).status, 204);
+
+    const listing = { name: 'Video Shop', category: 'Electronics Shops', phone: '9000000077', photos: [PHOTO, PHOTO], contributorHandle: handle };
+    // Only a key this server issued for an upload can be attached; the browser cannot name a file.
+    assert.equal((await call('POST', '/listings', { body: { ...listing, videoKey: 'videos/listings/00000000-0000-0000-0000-000000000000.mp4' } })).status, 400);
+    assert.equal((await call('POST', '/listings', { body: { ...listing, videoKey: '../../etc/passwd' } })).status, 400);
+    const sneaky = await call('POST', '/listings', { body: { ...listing, phone: '9000000078', video: { key: 'videos/listings/x.mp4' } } });
+    assert.equal(sneaky.json.video, null);
+    const made = await call('POST', '/listings', { body: { ...listing, videoKey: ticket.json.key } });
+    assert.equal(made.status, 201);
+    const video = made.json.video;
+    assert.match(video.key, /^videos\/listings\/[0-9a-f-]{36}\.mp4$/);
+    assert.deepEqual([video.type, video.size], ['video/mp4', bytes.length]);
+    // The same upload cannot be attached twice.
+    assert.equal((await call('POST', '/listings', { body: { ...listing, phone: '9000000079', videoKey: ticket.json.key } })).status, 400);
+
+    // Pending: not in the public data. Approved: public, and the video plays (with seeking).
+    assert.ok(!(await call('GET', '/data')).json.listings.some((l) => l.id === made.json.id));
+    assert.equal((await call('PUT', `/admin/collections/listings/${made.json.id}`, { admin, body: { ...made.json, status: 'approved' } })).status, 200);
+    const pub = (await call('GET', '/data')).json.listings.find((l) => l.id === made.json.id);
+    assert.deepEqual(pub.video, video);
+    const play = await fetch(origin + '/api/media/' + video.key, { headers: { Range: 'bytes=0-99' } });
+    assert.equal(play.status, 206);
+    assert.equal((await play.arrayBuffer()).byteLength, 100);
+    assert.equal((await fetch(origin + '/api/media/' + ticket.json.key)).status, 404); // unclaimed files are never served
+
+    // The admin can remove the video but not point the listing at another file.
+    const other = { ...pub, ...made.json, status: 'approved', video: { ...video, key: 'videos/listings/11111111-1111-1111-1111-111111111111.mp4' } };
+    assert.equal((await call('PUT', `/admin/collections/listings/${made.json.id}`, { admin, body: other })).status, 400);
+    assert.equal((await call('DELETE', `/admin/collections/listings/${made.json.id}`, { admin })).status, 204);
+    assert.equal((await fetch(origin + '/api/media/' + video.key)).status, 404); // deleted with its listing
+  });
+
+  test('coming soon: secret preview link', async () => {
+    assert.equal((await call('GET', '/data')).json.meta.previewAccess, false);
+    assert.equal((await call('PUT', '/admin/settings/comingSoon', { admin, body: { value: { enabled: true, title: 'Launching soon' } } })).status, 200);
+    const pub = (await call('GET', '/data')).json;
+    assert.equal(pub.settings.comingSoon.enabled, true);
+    // The key itself is never public, and cannot be set to a chosen value.
+    assert.equal((await call('PUT', '/admin/settings/previewKey', { admin, body: { value: 'easy' } })).status, 404);
+    assert.equal((await call('POST', '/admin/preview-key')).status, 401);
+    const { key } = (await call('POST', '/admin/preview-key', { admin })).json;
+    assert.match(key, /^[\w-]{16}$/);
+    assert.ok(!JSON.stringify((await call('GET', '/data')).json).includes(key));
+
+    assert.equal((await call('POST', '/preview', { body: { key: 'wrong' } })).status, 403);
+    const opened = await call('POST', '/preview', { body: { key } });
+    assert.equal(opened.status, 200);
+    assert.match(opened.cookie, /ns_preview=.*HttpOnly/);
+    const cookie = opened.cookie.split(';')[0];
+    assert.equal((await call('GET', '/data', { user: cookie })).json.meta.previewAccess, true);
+    // A new link cuts off browsers that used the old one.
+    await call('POST', '/admin/preview-key', { admin });
+    assert.equal((await call('GET', '/data', { user: cookie })).json.meta.previewAccess, false);
+    assert.equal((await call('GET', '/data', { admin })).json.meta.previewAccess, true);
+    await call('PUT', '/admin/settings/comingSoon', { admin, body: { value: { enabled: false } } });
   });
 
   test('admin login locks after 5 wrong passwords', async () => {

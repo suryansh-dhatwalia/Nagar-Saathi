@@ -170,6 +170,28 @@ The server then makes a backup by itself once a day and keeps the newest 14
 (`BACKUP_KEEP`); S3 deletes any file older than 35 days. Without `BACKUP_S3_BUCKET` the daily
 backups are kept in the database instead (a warning is printed at start-up).
 
+### 2.4c Business videos (S3)
+
+Businesses can add one short video (MP4, WebM or MOV, up to 50 MB, under 3 minutes) to their
+listing. The phone uploads it straight to a private S3 bucket with a 15-minute signed link from
+the API, so videos never pass through the server. CloudFront plays approved videos at `/media/…`.
+
+The website stack above already creates the bucket (`MediaBucketName` output) and a policy
+(`MediaPolicyArn` output). If your stack is older, update it first with the same
+`deploy` command, so it gets the bucket and the `/media/*` route.
+
+1. **IAM → Roles → `aws-elasticbeanstalk-ec2-role` → Add permissions → Attach policies**: pick
+   the policy from the `MediaPolicyArn` output.
+2. **Elastic Beanstalk → Configuration → Environment properties**: add
+   `MEDIA_S3_BUCKET` = the `MediaBucketName` value. Apply.
+3. Check: open a listing form on the live site: the **🎬 Business Video** box appears. Upload a
+   short video, submit, approve it in the admin panel and open the listing: the video plays.
+
+Without `MEDIA_S3_BUCKET` the video box stays hidden on the live site (a server's own disk is
+wiped on every deploy, so videos are never kept there). Optional settings: `VIDEO_MAX_MB`
+(default 50) and `VIDEO_UPLOADS=false` to switch uploads off. Videos are **not** inside the
+database backups: they stay in the media bucket (kept even if the stack is deleted).
+
 ### 2.5 Create the admin password, then remove the setup code
 
 Open `https://<your-domain>/admin`. The first-time setup screen asks for the **setup code**: type
@@ -250,6 +272,23 @@ There are three layers:
 - **Your own copy:** Admin → Backups → **Download Full Backup** saves every table as one JSON
   file. Keep copies off AWS (e.g. Google Drive). Restoring replaces the live data, so make a
   fresh backup first.
+
+## 5b. Coming Soon page
+
+**Admin → Site Controls → 🚧 Coming Soon page.** Turn it ON and everyone opening the site sees
+only a Coming Soon page (your logo, name, a title, a message, an optional launch note and your
+contacts from Branding & Contact). The full website still opens for:
+
+- you, logged in to the admin panel in that browser, and
+- anyone who opened the **secret preview link** shown there
+  (`https://<your-domain>/preview?key=…`). Each browser opens it once and then remembers it.
+
+**Make a new link** cuts off everyone who used the old one. Turn Coming Soon OFF on launch day:
+everyone sees the website at once, with no deploy needed. `/admin`, `/privacy` and `/terms`
+always open.
+
+Coming Soon hides the website's pages. Public data the site shows anyway (approved listings,
+news) can still be fetched by someone technical who calls the API directly.
 
 ## 6. Good to know
 

@@ -1,3 +1,5 @@
+import { api } from '../lib/api';
+import { showToast } from '../store/actions/toast';
 import { DEFAULT_LOGO } from '../lib/cms';
 import { openDeleteAccount } from '../store/actions/cms';
 import { openDonorFlow } from '../store/actions/people';
@@ -14,6 +16,20 @@ const ADMIN_IDLE_LIMIT_MS = 30 * 60 * 1000;
 const ADMIN_IDLE_CHECK_MS = 30 * 1000;
 const CLOCK_TICK_MS = 60 * 60 * 1000;
 
+/** Opening /preview?key=…: lets this browser see the real site while Coming Soon is on. */
+async function openPreviewLink() {
+  if (!/^\/preview\/?$/.test(window.location.pathname)) return;
+  const key = new URLSearchParams(window.location.search).get('key') || '';
+  window.history.replaceState(null, '', '/');
+  if (!key) return;
+  try {
+    await api.post('/preview', { key });
+    showToast('Preview unlocked: this browser now sees the full website.', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
 /** One-time start-up work: load data from the server, persistence, Google sign-in, analytics and deep links. */
 let startedUp = false;
 
@@ -25,8 +41,9 @@ function useStartup() {
     if (!startedUp) {
       startedUp = true;
       trackAnalytics('page', getState().activeTab);
-      // Shared #listing=… links can only open once the listings have arrived.
-      loadData().then(() => openProfileFromHash());
+      // A secret /preview?key=… link (Coming Soon mode) is checked first, so the data already
+      // reflects it. Shared #listing=… links can only open once the listings have arrived.
+      openPreviewLink().then(() => loadData()).then(() => openProfileFromHash());
     }
     return () => {
       if (typeof stopPersistence === 'function') stopPersistence();

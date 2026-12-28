@@ -289,3 +289,73 @@ export async function updateMyDonorProfile(id, changes) {
     return false;
   }
 }
+
+// ---------- Admin: manage contributors ----------
+
+const PHONE_RE = /^[6-9]\d{9}$/;
+
+/** Same pattern as the server's: "@rahul_das_tsk07". */
+function newContributorHandle(name, contributors) {
+  const base = name.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 14) || 'citizen';
+  const taken = new Set(contributors.map((c) => String(c.handle).toLowerCase()));
+  for (let n = contributors.length + 1; ; n += 1) {
+    const handle = `@${base}_tsk${String(n).padStart(2, '0')}`;
+    if (!taken.has(handle)) return handle;
+  }
+}
+
+function cleanContributorForm(form) {
+  const name = String(form.name || '').trim();
+  const phone = String(form.phone || '').replace(/\D/g, '').slice(-10);
+  const area = String(form.area || '').trim();
+  const points = Math.max(0, Math.round(Number(form.points) || 0));
+  if (name.length < 2) return { error: 'Enter the contributor’s name.' };
+  if (!PHONE_RE.test(phone)) return { error: 'Enter a valid 10-digit mobile number.' };
+  if (area.length < 2) return { error: 'Enter the area / locality.' };
+  return { name, phone, area, points };
+}
+
+/** Admin adds a contributor by hand (e.g. someone who registered by phone call). */
+export function adminAddContributor(form) {
+  const clean = cleanContributorForm(form);
+  if (clean.error) return showToast(clean.error, 'error'), false;
+  const s = getState();
+  if (s.contributors.some((c) => c.phone === clean.phone)) return showToast('A contributor with this mobile number already exists.', 'error'), false;
+  const contributor = { id: makeId('con'), handle: newContributorHandle(clean.name, s.contributors), ...clean, approvedCount: 0, joinedDate: todayDisplayDate() };
+  setState({ contributors: [contributor, ...s.contributors] });
+  adminSave('contributors', contributor);
+  logAdmin('Added contributor', contributor.name + ' ' + contributor.handle);
+  showToast(`Contributor added: ${contributor.handle}`, 'success');
+  return true;
+}
+
+/** Admin edits name, mobile, area or points. The handle never changes (listings refer to it). */
+export function adminUpdateContributor(id, form) {
+  const clean = cleanContributorForm(form);
+  if (clean.error) return showToast(clean.error, 'error'), false;
+  const s = getState();
+  const old = s.contributors.find((c) => c.id === id);
+  if (!old) return false;
+  if (s.contributors.some((c) => c.id !== id && c.phone === clean.phone)) return showToast('Another contributor already has this mobile number.', 'error'), false;
+  const updated = { ...old, ...clean };
+  setState({ contributors: s.contributors.map((c) => (c.id === id ? updated : c)) });
+  adminSave('contributors', updated);
+  const changed = ['name', 'phone', 'area', 'points'].filter((k) => String(old[k] ?? '') !== String(updated[k]));
+  logAdmin('Edited contributor', updated.handle + ' — changed: ' + (changed.join(', ') || 'nothing'));
+  showToast('Contributor updated.', 'success');
+  return true;
+}
+
+/** Removes a contributor. Their listings stay; they just no longer earn points. */
+export function adminDeleteContributor(id) {
+  const s = getState();
+  const c = s.contributors.find((x) => x.id === id);
+  if (!c) return;
+  const count = s.listings.filter((l) => l.contributorHandle === c.handle).length;
+  const msg = `Delete contributor ${c.name} (${c.handle})?` + (count ? `\n\nTheir ${count} listing(s) stay on the website.` : '');
+  if (!window.confirm(msg)) return;
+  setState({ contributors: s.contributors.filter((x) => x.id !== id) });
+  adminRemove('contributors', id);
+  logAdmin('Deleted contributor', c.name + ' ' + c.handle);
+  showToast('Contributor deleted.', 'info');
+}
