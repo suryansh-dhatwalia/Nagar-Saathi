@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createAdminPassword, lockAdmin, unlockAdmin } from '../../store/actions/auth';
 import { downloadFullBackup } from '../../store/actions/backup';
 import { switchAdminSubTab, switchTab, toggleTheme } from '../../store/actions/ui';
@@ -215,55 +215,98 @@ function AdminTopBar({ account, sectionLabel }) {
   );
 }
 
+/** The grouped list of admin sections (desktop sidebar and the phone menu share it). */
+function SectionList({ groups, active, badges, idPrefix, onPick }) {
+  return groups.map((g) => (
+    <div key={g.group} className="mb-3 last:mb-0">
+      <p className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">{g.group}</p>
+      <ul className="space-y-0.5">
+        {g.items.map((item) => (
+          <li key={item.id}>
+            <button
+              id={`${idPrefix}${item.id}`}
+              onClick={() => {
+                switchAdminSubTab(item.id);
+                if (onPick) onPick();
+              }}
+              aria-current={active === item.id ? 'page' : undefined}
+              className={`adm-side-link w-full flex items-center gap-2 px-2.5 py-2 min-h-[40px] rounded-xl text-left text-[13px] transition ${active === item.id ? 'adm-side-active bg-emerald-600 text-white font-bold' : 'apna-text-main text-slate-300 hover:bg-darkcard font-semibold'}`}
+            >
+              <span aria-hidden="true" className="w-5 text-center">{item.icon}</span>
+              <span className="flex-1 min-w-0">{item.label}</span>
+              {badges[item.id] > 0 && (
+                <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${active === item.id ? 'bg-white/25 text-white' : 'bg-rose-600 text-white'}`}>{badges[item.id]}</span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ));
+}
+
 function Sidebar({ groups, active, badges }) {
   return (
     <nav id="admin-sidebar" aria-label="Admin sections" className="hidden lg:block apna-surface bg-darksurface border border-darkborder rounded-2xl p-3 h-fit sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
-      {groups.map((g) => (
-        <div key={g.group} className="mb-3 last:mb-0">
-          <p className="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">{g.group}</p>
-          <ul className="space-y-0.5">
-            {g.items.map((item) => (
-              <li key={item.id}>
-                <button
-                  id={`adm-tab-${item.id}`}
-                  onClick={() => switchAdminSubTab(item.id)}
-                  aria-current={active === item.id ? 'page' : undefined}
-                  className={`adm-side-link w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-left text-[13px] transition ${active === item.id ? 'adm-side-active bg-emerald-600 text-white font-bold' : 'apna-text-main text-slate-300 hover:bg-darkcard font-semibold'}`}
-                >
-                  <span aria-hidden="true" className="w-5 text-center">{item.icon}</span>
-                  <span className="flex-1 min-w-0 truncate">{item.label}</span>
-                  {badges[item.id] > 0 && (
-                    <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${active === item.id ? 'bg-white/25 text-white' : 'bg-rose-600 text-white'}`}>{badges[item.id]}</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <SectionList groups={groups} active={active} badges={badges} idPrefix="adm-tab-" />
     </nav>
   );
 }
 
-function MobileNav({ groups, active, badges }) {
+/** Phones and tablets: a ☰ Menu button that opens the sections in a side menu. */
+function MobileNav({ groups, active, current, badges }) {
+  const [open, setOpen] = useState(false);
+  const waiting = Object.values(badges).reduce((n, v) => n + (Number(v) || 0), 0);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden'; // the page behind stays still
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
+
   return (
-    <label className="lg:hidden block mb-4">
-      <span className="apna-text-sub block text-xs font-bold text-slate-400 mb-1.5">Admin section</span>
-      <select
-        id="adm-tab-select"
-        value={active}
-        onChange={(e) => switchAdminSubTab(e.target.value)}
-        className="apna-input w-full min-h-[44px] px-3 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm font-bold text-white"
+    <div className="lg:hidden mb-4">
+      <button
+        id="adm-menu-btn"
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={open}
+        aria-controls="adm-drawer"
+        className="apna-surface w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 bg-darksurface border border-darkborder rounded-xl text-left"
       >
-        {groups.map((g) => (
-          <optgroup key={g.group} label={g.group}>
-            {g.items.map((item) => (
-              <option key={item.id} value={item.id}>{`${item.icon} ${item.label}${badges[item.id] ? ` (${badges[item.id]})` : ''}`}</option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+        <span aria-hidden="true" className="relative flex flex-col justify-center gap-[5px] w-6 h-6 shrink-0">
+          <span className="block h-[2.5px] w-6 rounded bg-emerald-400" />
+          <span className="block h-[2.5px] w-6 rounded bg-emerald-400" />
+          <span className="block h-[2.5px] w-6 rounded bg-emerald-400" />
+          {waiting > 0 && <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">{waiting}</span>}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Menu</span>
+          <span className="apna-text-main block text-sm font-extrabold text-white">{`${current.icon} ${current.label}`}</span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-label="Admin sections">
+          <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="adm-drawer-backdrop absolute inset-0 w-full h-full bg-black/60" />
+          <nav id="adm-drawer" className="adm-drawer apna-surface absolute inset-y-0 left-0 w-[86%] max-w-[320px] bg-darksurface border-r border-darkborder shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-darkborder">
+              <p className="apna-text-main text-base font-extrabold text-white">Admin sections</p>
+              <button id="adm-drawer-close" type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="w-10 h-10 rounded-full bg-darkcard border border-darkborder text-slate-200 text-lg font-bold">✕</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3">
+              <SectionList groups={groups} active={active} badges={badges} idPrefix="adm-m-tab-" onPick={() => setOpen(false)} />
+            </div>
+          </nav>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -284,7 +327,7 @@ function Workspace() {
   return (
     <div id="admin-workspace" data-role={account.role}>
       <AdminTopBar account={account} sectionLabel={`${current.icon} ${current.label}`} />
-      <MobileNav groups={groups} active={sub} badges={badges} />
+      <MobileNav groups={groups} active={sub} current={current} badges={badges} />
       <div className="lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-5 items-start">
         <Sidebar groups={groups} active={sub} badges={badges} />
         <div id="admin-content" className="min-w-0">

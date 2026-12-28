@@ -1,4 +1,5 @@
 import { CAT } from '../../constants/categories';
+import { subTagsOf } from '../../lib/cms';
 import { listingRatingSummary } from '../../lib/listings';
 import { mapUrlFor } from '../../lib/urls';
 import { openListingProfile, openPhotoViewer } from '../../store/actions/ui';
@@ -25,8 +26,11 @@ export default function ListingCard({ item }) {
             {item.video && item.video.key && (
               <span className="listing-video-badge text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg bg-violet-600 text-white">🎬 Video</span>
             )}
-            {item.subCategory && (
-              <span className={`listing-subcat text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border ${key === CAT.DOCTORS ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-violet-500/20 text-violet-300 border-violet-500/30'}`}>{item.subCategory}</span>
+            {subTagsOf(item).slice(0, 3).map((tag) => (
+              <span key={tag} className={`listing-subcat text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border ${key === CAT.DOCTORS ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-violet-500/20 text-violet-300 border-violet-500/30'}`}>{tag}</span>
+            ))}
+            {subTagsOf(item).length > 3 && (
+              <span className="listing-subcat-more text-[11px] font-extrabold px-2 py-0.5 rounded-lg border bg-violet-500/10 text-violet-300 border-violet-500/30">+{subTagsOf(item).length - 3} more</span>
             )}
             {key === CAT.SCHOOLS && item.schoolClasses && (
               <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30">

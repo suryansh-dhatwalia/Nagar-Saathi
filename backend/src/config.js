@@ -49,9 +49,11 @@ export function loadConfig(overrides = {}) {
   if (production && !env.DATABASE_URL && env.ALLOW_LOCAL_DB !== 'true' && !overrides.databaseUrl) {
     throw new Error('DATABASE_URL is required when NODE_ENV=production (set ALLOW_LOCAL_DB=true to use the built-in database anyway).');
   }
-  // Production: encrypted, certificate-checked database connections unless explicitly off.
-  const databaseSsl = env.DATABASE_SSL ? env.DATABASE_SSL === 'true' : production;
-  if (production && env.DATABASE_URL && !databaseSsl && env.ALLOW_INSECURE_DB !== 'true') {
+  // Production: encrypted, certificate-checked database connections unless explicitly off. A
+  // database on the same server (localhost, as on Lightsail) never leaves the machine: no SSL needed.
+  const localDb = isLocalDatabase(env.DATABASE_URL);
+  const databaseSsl = env.DATABASE_SSL ? env.DATABASE_SSL === 'true' : production && !localDb;
+  if (production && env.DATABASE_URL && !databaseSsl && !localDb && env.ALLOW_INSECURE_DB !== 'true') {
     throw new Error('DATABASE_SSL=false is not allowed when NODE_ENV=production: database traffic must be encrypted.');
   }
   const adminSetupCode = (env.ADMIN_SETUP_CODE || '').trim();
@@ -90,13 +92,34 @@ export function loadConfig(overrides = {}) {
     backupPrefix: env.BACKUP_S3_PREFIX || 'backups/',
     backupKeep: Number(env.BACKUP_KEEP) || 14,
     awsRegion: env.AWS_REGION || env.AWS_DEFAULT_REGION || '',
-    /** Business videos. Production needs MEDIA_S3_BUCKET (served by CloudFront at /media/). */
+    /**
+     * Folder for photos and business videos (files on this server's disk, see media.js).
+     * Production: a permanent folder outside the app, e.g. /var/lib/nagarsaathi/media.
+     */
+    mediaDir: mediaDir(production, overrides),
+    /** Business videos (listing form). */
     videoUploads: env.VIDEO_UPLOADS !== 'false',
     videoMaxBytes: (Number(env.VIDEO_MAX_MB) || 50) * 1024 * 1024,
-    mediaBucket: (env.MEDIA_S3_BUCKET || '').trim(),
-    mediaPrefix: env.MEDIA_S3_PREFIX || 'media/',
-    mediaPublicBase: (env.MEDIA_PUBLIC_BASE || '').trim(),
-    mediaDir: env.MEDIA_DIR || join(LOCAL_DATA_DIR, 'media'),
     ...overrides,
   };
+}
+
+/** True when DATABASE_URL points at this same machine (PostgreSQL installed on the server). */
+function isLocalDatabase(url) {
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '';
+  } catch {
+    return false;
+  }
+}
+
+function mediaDir(production, overrides) {
+  if (overrides.mediaDir) return overrides.mediaDir;
+  if (env.MEDIA_DIR) return resolve(env.MEDIA_DIR);
+  // In production the app folder is replaced on every update, so photos and videos must live in
+  // a folder of their own.
+  if (production) throw new Error('MEDIA_DIR is required when NODE_ENV=production (a permanent folder for photos and videos, e.g. /var/lib/nagarsaathi/media).');
+  return join(LOCAL_DATA_DIR, 'media');
 }

@@ -6,12 +6,14 @@ import { loadConfig } from '../src/config.js';
 import { migrate, openDatabase } from '../src/db.js';
 import { SignJWT } from 'jose';
 import { createRepository } from '../src/repository.js';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 
-// Test videos go to a throwaway folder, never the real local data folder.
+// Test photos and videos go to a throwaway folder, never the real local data folder.
 const MEDIA_DIR = mkdtempSync(join(tmpdir(), 'ns-media-'));
+
 
 // In-memory PostgreSQL (PGlite) and a fake Google verifier: credential "google:<email>".
 const fakeGoogle = async (credential) => {
@@ -20,7 +22,8 @@ const fakeGoogle = async (credential) => {
   return { email: match[1].toLowerCase(), name: match[1].split('@')[0], picture: '' };
 };
 
-const PHOTO = 'data:image/jpeg;base64,' + 'A'.repeat(100);
+// A tiny picture that starts like a real JPEG (the server checks that photos are real pictures).
+const PHOTO = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(72, 1)]).toString('base64');
 let server;
 let base;
 let db;
@@ -69,6 +72,7 @@ after(async () => {
   // Safe even if setup failed half-way (the real error then stays visible).
   if (server) server.close();
   if (db) await db.close();
+  rmSync(MEDIA_DIR, { recursive: true, force: true });
 });
 
 describe('NagarSaathi API', () => {
@@ -81,7 +85,7 @@ describe('NagarSaathi API', () => {
     const { status, json } = await call('GET', '/data');
     assert.equal(status, 200);
     assert.equal(json.emergencyContacts.length, 5);
-    assert.deepEqual(json.meta, { admin: false, adminAccount: null, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false, googleClientId: '', video: { enabled: true, maxMb: 50, base: '/api/media/' }, previewAccess: false });
+    assert.deepEqual(json.meta, { admin: false, adminAccount: null, user: null, adminPasswordSet: false, adminSetupAllowed: true, adminSetupNeedsCode: false, googleClientId: '', video: { enabled: true, maxMb: 50, base: '/api/media/', storage: 'disk' }, previewAccess: false });
   });
 
   test('first-time admin setup works once', async () => {
@@ -598,7 +602,9 @@ describe('NagarSaathi API', () => {
 
   test('business videos: upload link, upload, listing, playback, removal', async () => {
     const origin = base.replace(/\/api$/, '');
-    const bytes = Buffer.alloc(4096, 7);
+    // 5 MB of varied bytes, so seeking into the middle is exercised.
+    const bytes = Buffer.alloc(5 * 1024 * 1024 + 123);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31 + (i >> 11)) & 255;
     assert.equal((await call('POST', '/media/upload-ticket', { body: { type: 'image/png', size: 10 } })).status, 400);
     assert.equal((await call('POST', '/media/upload-ticket', { body: { type: 'video/mp4', size: 51 * 1024 * 1024 } })).status, 413);
     const ticket = await call('POST', '/media/upload-ticket', { body: { type: 'video/mp4', size: bytes.length } });
@@ -611,6 +617,7 @@ describe('NagarSaathi API', () => {
     const oversize = await put(ticket.json.url, Buffer.alloc(bytes.length + 10)).catch(() => null); // the server hangs up
     assert.ok(!oversize || oversize.status !== 204);
     assert.equal((await put(ticket.json.url, bytes)).status, 204);
+    assert.equal((await put(ticket.json.url, bytes)).status, 409); // each upload link works once
 
     const listing = { name: 'Video Shop', category: 'Electronics Shops', phone: '9000000077', photos: [PHOTO, PHOTO], contributorHandle: handle };
     // Only a key this server issued for an upload can be attached; the browser cannot name a file.
@@ -633,7 +640,19 @@ describe('NagarSaathi API', () => {
     assert.deepEqual(pub.video, video);
     const play = await fetch(origin + '/api/media/' + video.key, { headers: { Range: 'bytes=0-99' } });
     assert.equal(play.status, 206);
-    assert.equal((await play.arrayBuffer()).byteLength, 100);
+    assert.equal(play.headers.get('content-range'), `bytes 0-99/${bytes.length}`);
+    assert.deepEqual(Buffer.from(await play.arrayBuffer()), bytes.subarray(0, 100));
+    const middle = await fetch(origin + '/api/media/' + video.key, { headers: { Range: 'bytes=3000000-3000999' } });
+    assert.deepEqual(Buffer.from(await middle.arrayBuffer()), bytes.subarray(3000000, 3001000));
+    const tail = await fetch(origin + '/api/media/' + video.key, { headers: { Range: 'bytes=-50' } });
+    assert.deepEqual(Buffer.from(await tail.arrayBuffer()), bytes.subarray(bytes.length - 50));
+    const open = await fetch(origin + '/api/media/' + video.key, { headers: { Range: 'bytes=0-' } }); // players ask like this
+    assert.equal(open.status, 206);
+    assert.equal((await open.arrayBuffer()).byteLength, bytes.length);
+    const whole = await fetch(origin + '/api/media/' + video.key);
+    assert.equal(whole.status, 200);
+    assert.ok(Buffer.from(await whole.arrayBuffer()).equals(bytes));
+    assert.equal((await fetch(origin + '/api/media/' + video.key, { headers: { Range: `bytes=${bytes.length}-` } })).status, 416);
     assert.equal((await fetch(origin + '/api/media/' + ticket.json.key)).status, 404); // unclaimed files are never served
 
     // The admin can remove the video but not point the listing at another file.
@@ -666,6 +685,67 @@ describe('NagarSaathi API', () => {
     assert.equal((await call('GET', '/data', { user: cookie })).json.meta.previewAccess, false);
     assert.equal((await call('GET', '/data', { admin })).json.meta.previewAccess, true);
     await call('PUT', '/admin/settings/comingSoon', { admin, body: { value: { enabled: false } } });
+  });
+
+  test('photos are saved as files; the admin downloads everything as one ZIP', async () => {
+    const origin = base.replace(/\/api$/, '');
+    const fileOf = (url) => join(MEDIA_DIR, url.replace('/api/media/', ''));
+    const photoUrl = /^\/api\/media\/photos\/[0-9a-f-]{36}\.jpg$/;
+
+    // A listing's photos become files; the record keeps only their addresses.
+    const listing = { name: 'Photo Shop', category: 'Doctors', phone: '9000000088', photos: [PHOTO, PHOTO], contributorHandle: handle };
+    const made = await call('POST', '/listings', { body: listing });
+    assert.equal(made.status, 201);
+    made.json.photos.forEach((p) => assert.match(p, photoUrl));
+    assert.ok(existsSync(fileOf(made.json.photos[0])));
+    const stored = (await db.query('SELECT data FROM listings WHERE id = $1', [made.json.id])).rows[0].data;
+    assert.ok(!JSON.stringify(stored).includes('data:image'));
+    const shown = await fetch(origin + made.json.photos[0]);
+    assert.equal(shown.status, 200);
+    assert.match(shown.headers.get('content-type'), /image\/jpeg/);
+    assert.match(shown.headers.get('cache-control'), /immutable/);
+
+    // Something that only claims to be a photo is refused.
+    const fake = 'data:image/png;base64,' + Buffer.from('<script>alert(1)</script>').toString('base64');
+    assert.equal((await call('POST', '/listings', { body: { ...listing, phone: '9000000089', photos: [fake, fake] } })).status, 400);
+    assert.equal((await fetch(origin + '/api/media/../.env')).status, 404);
+    assert.equal((await fetch(origin + '/api/media/videos/unclaimed/x.mp4')).status, 404);
+
+    // The admin replaces a photo: the dropped file is deleted, the new one written.
+    const [keep, drop] = made.json.photos;
+    assert.equal((await call('PUT', `/admin/collections/listings/${made.json.id}`, { admin, body: { ...made.json, status: 'approved', photos: [keep, PHOTO] } })).status, 200);
+    assert.ok(existsSync(fileOf(keep)) && !existsSync(fileOf(drop)));
+
+    // The logo is a file too; changing it removes the old one.
+    assert.equal((await call('PUT', '/admin/settings/siteContent', { admin, body: { value: { name: 'NagarSaathi', logo: PHOTO } } })).status, 200);
+    const logo = (await call('GET', '/data')).json.settings.siteContent.logo;
+    assert.match(logo, photoUrl);
+
+    // Download everything: only a Super Admin can get the link, and it works for a while only.
+    assert.equal((await call('POST', '/admin/export-link')).status, 401);
+    const link = await call('POST', '/admin/export-link', { admin });
+    assert.equal(link.status, 200);
+    assert.ok(link.json.photos >= 3);
+    assert.equal((await fetch(origin + link.json.url.replace(/sig=[^&]+/, 'sig=forged'))).status, 403);
+    assert.equal((await fetch(origin + link.json.url.replace(/expires=\d+/, 'expires=1'))).status, 403);
+    const zip = await fetch(origin + link.json.url);
+    assert.equal(zip.status, 200);
+    assert.match(zip.headers.get('content-disposition'), /nagarsaathi-everything-\d{4}-\d{2}-\d{2}\.zip/);
+    const zipFile = join(MEDIA_DIR, 'test-download.zip');
+    writeFileSync(zipFile, Buffer.from(await zip.arrayBuffer()));
+    const names = execFileSync('unzip', ['-Z1', zipFile]).toString().trim().split('\n');
+    assert.ok(names.includes('README.txt') && names.includes('data/nagarsaathi-backup.json'));
+    for (const p of [keep, logo]) assert.ok(names.includes(p.replace('/api/media/', '')), p);
+    assert.ok(!names.includes(drop.replace('/api/media/', '')));
+    const inside = JSON.parse(execFileSync('unzip', ['-p', zipFile, 'data/nagarsaathi-backup.json']).toString());
+    assert.equal(inside.type, 'nagarsaathi-server-backup');
+    assert.ok(inside.collections.listings.some((l) => l.id === made.json.id));
+    assert.deepEqual(execFileSync('unzip', ['-p', zipFile, keep.replace('/api/media/', '')]), readFileSync(fileOf(keep)));
+    rmSync(zipFile);
+
+    // Deleting the listing deletes its photo files.
+    assert.equal((await call('DELETE', `/admin/collections/listings/${made.json.id}`, { admin })).status, 204);
+    assert.ok(!existsSync(fileOf(keep)));
   });
 
   test('admin login locks after 5 wrong passwords', async () => {

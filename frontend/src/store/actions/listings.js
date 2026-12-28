@@ -1,4 +1,4 @@
-import { subCategoriesOf } from '../../lib/cms';
+import { subCategoriesOf, subCategoryIsSingle } from '../../lib/cms';
 import { CAT, PROVIDER_CONFIG } from '../../constants/categories';
 import { categoryKey } from '../../lib/categories';
 import { makeId } from '../../lib/format';
@@ -27,10 +27,12 @@ async function sendServiceListing(form, photos, video) {
   const key = categoryKey(s.categories, form.category);
   const is = (k) => key === k;
 
-  // Any category with sub-categories (Admin → Categories) needs one: Doctors' specialization,
-  // Readymade Garments' item type, ...
+  // Any category with sub-categories (Admin → Sub-categories) needs a choice: Doctors pick one
+  // specialization; others (e.g. Readymade Garments) tick every item type they sell.
   const subOptions = subCategoriesOf(s.subCategories, key);
-  const subCategory = subOptions.length && subOptions.includes(form.subCat) ? form.subCat : '';
+  const single = subCategoryIsSingle(key);
+  const subCategory = single && subOptions.includes(form.subCat) ? form.subCat : '';
+  const garmentItems = single ? [] : subOptions.filter((option) => (form.subItems || []).includes(option));
   const schoolClasses = is(CAT.SCHOOLS) ? form.schoolClasses : '';
   const playhouseAvailable = is(CAT.SCHOOLS) ? form.playhouse : '';
   const schoolEstablishedDate = is(CAT.SCHOOLS) ? form.schoolEstablished : '';
@@ -68,9 +70,8 @@ async function sendServiceListing(form, photos, video) {
   if (is(CAT.TEMPLES) && templeDayClosed === 'Yes' && (!templeBreakStart || !templeBreakEnd)) {
     return fail('Please enter the daytime closing and reopening times.');
   }
-  if (subOptions.length && !subCategory) {
-    return fail(is(CAT.DOCTORS) ? 'Please select a Doctor Sub-Category / Specialization.' : 'Please select the Sub-Category / Item Type.');
-  }
+  if (subOptions.length && single && !subCategory) return fail('Please select a Doctor Sub-Category / Specialization.');
+  if (subOptions.length && !single && !garmentItems.length) return fail('Please tick at least one item you sell.');
   if (is(CAT.SCHOOLS) && (!schoolClasses || !playhouseAvailable || !schoolEstablishedDate)) {
     return fail('Please select Classes Covered, Playhouse availability, and the school established date.');
   }
@@ -97,6 +98,7 @@ async function sendServiceListing(form, photos, video) {
     name: form.name.trim(),
     category: form.category,
     subCategory,
+    garmentItems,
     schoolClasses,
     playhouseAvailable,
     schoolEstablishedDate,
@@ -210,7 +212,7 @@ export function deleteListing(id) {
 }
 
 /** Admin "Edit profile" dialog save, for a service listing or a job seeker. */
-export function saveAdminEdit(type, id, rawValues, { removeVideo = false } = {}) {
+export function saveAdminEdit(type, id, rawValues, { removeVideo = false, garmentItems = null } = {}) {
   const s = getState();
   const collection = type === 'listing' ? s.listings : s.jobSeekers;
   const item = collection.find((x) => x.id === id);
@@ -229,6 +231,13 @@ export function saveAdminEdit(type, id, rawValues, { removeVideo = false } = {})
   }
   const changed = Object.keys(vals).filter((k) => String(item[k] ?? '') !== String(vals[k]));
   const updated = { ...item, ...vals };
+  if (type === 'listing' && Array.isArray(garmentItems)) {
+    // Ticked item types replace the old one-choice sub-category (saved while garments used a dropdown).
+    if (!garmentItems.length) return fail('Please tick at least one item the business sells.');
+    if (garmentItems.join('|') !== (item.garmentItems || []).join('|')) changed.push('items sold');
+    updated.garmentItems = garmentItems;
+    updated.subCategory = '';
+  }
   if (type === 'listing' && removeVideo && item.video) {
     updated.video = null;
     changed.push('video removed');

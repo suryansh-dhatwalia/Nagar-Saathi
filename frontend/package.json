@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "deploy": "bash ../deploy/deploy.sh"
+    "deploy": "bash ../deploy/lightsail/deploy.sh"
   },
   "dependencies": {
     "react": "^19.3.1",

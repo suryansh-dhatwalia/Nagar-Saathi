@@ -2,6 +2,7 @@ import { approveListing, deleteListing } from '../../store/actions/listings';
 import { approveJobSeeker, approveWelfare, deleteJobSeeker, deleteWelfareSubmission } from '../../store/actions/people';
 import { openModal, openPhotoViewer } from '../../store/actions/ui';
 import { videoSrc } from '../../lib/media';
+import ListingVideo from '../../components/common/ListingVideo';
 import { useStore } from '../../store/store';
 
 const EMPTY = 'col-span-full bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400';
@@ -26,7 +27,7 @@ function PendingMedia({ item }) {
       {videoUrl && (
         <div>
           <p className="text-[11px] font-bold text-violet-300 mb-1">🎬 Business video: please watch before approving</p>
-          <video src={videoUrl} controls playsInline preload="metadata" className="pending-video w-full max-h-56 rounded-lg bg-black" />
+          <ListingVideo video={item.video} meta={meta} className="pending-video w-full max-h-56 rounded-lg bg-black" />
         </div>
       )}
     </div>
@@ -34,7 +35,7 @@ function PendingMedia({ item }) {
 }
 
 export function GarmentTags({ item }) {
-  const items = item.garmentItems || [];
+  const items = Array.isArray(item.garmentItems) ? item.garmentItems : [];
   return items.length ? <p className="text-xs font-bold text-emerald-400 mb-2">👕 {items.join(', ')}</p> : null;
 }
 

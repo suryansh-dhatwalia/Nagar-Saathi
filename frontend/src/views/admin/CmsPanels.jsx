@@ -497,7 +497,7 @@ export function SubCategoriesPanel({ hidden }) {
   const [key, setKey] = useState('Readymade Garments');
   const selected = categories.find((c) => c.key === key) || categories[0];
   const withSubs = categories.filter((c) => subCategoriesOf(subCategories, c.key).length);
-  const used = selected ? listings.filter((l) => l.category === selected.name && l.subCategory) : [];
+  const used = selected ? listings.filter((l) => l.category === selected.name && (l.subCategory || (l.garmentItems || []).length)) : [];
 
   if (!selected) return null;
   return (

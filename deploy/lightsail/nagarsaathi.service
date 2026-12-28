@@ -1,0 +1,24 @@
+# The NagarSaathi API, kept running by systemd (restarts on crashes and after reboots).
+[Unit]
+Description=NagarSaathi API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=nagarsaathi
+Group=nagarsaathi
+WorkingDirectory=/opt/nagarsaathi/backend
+EnvironmentFile=/etc/nagarsaathi/backend.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=3
+# The API may only write its own data folder (photos, videos); the rest of the system is read-only.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/nagarsaathi
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

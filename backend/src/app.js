@@ -7,17 +7,19 @@ import { userRoutes } from './routes/user.js';
 import { createSessions } from './sessions.js';
 import { createBackupStore } from './autoBackup.js';
 import { createMediaStore } from './media.js';
+import { withPhotoFiles } from './images.js';
 
 /**
  * Builds the Express app. Dependencies are passed in so tests can use an in-memory
  * database and a fake Google verifier.
  */
-export function createApp({ config, repo, dbKind = 'postgres', verifyGoogle = verifyGoogleIdToken, backups: providedBackups }) {
+export function createApp({ config, repo: plainRepo, dbKind = 'postgres', verifyGoogle = verifyGoogleIdToken, backups: providedBackups }) {
   const app = express();
+  const media = createMediaStore({ config });
+  const repo = withPhotoFiles(plainRepo, media);
   const tokens = createTokens(config.jwtSecret);
   const sessions = createSessions(repo, config);
   const backups = providedBackups || createBackupStore({ repo, config });
-  const media = createMediaStore({ config });
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);

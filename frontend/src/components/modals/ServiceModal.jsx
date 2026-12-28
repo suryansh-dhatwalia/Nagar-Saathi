@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { uploadVideo } from '../../lib/api';
 import { CAT, PROVIDER_CONFIG } from '../../constants/categories';
 import { categoryKey } from '../../lib/categories';
-import { subCategoriesOf, subCategoryLabel } from '../../lib/cms';
+import { subCategoriesOf, subCategoryIsSingle, subCategoryLabel } from '../../lib/cms';
 import { compressImageToJpeg } from '../../lib/files';
 import { submitServiceListing } from '../../store/actions/listings';
 import { showToast } from '../../store/actions/toast';
@@ -36,6 +36,7 @@ const EMPTY_FIELDS = {
   name: '',
   category: '',
   subCat: '',
+  subItems: [],
   schoolClasses: '',
   playhouse: '',
   schoolEstablished: '',
@@ -65,7 +66,7 @@ const EMPTY_FIELDS = {
  * does not belong to `key`. The provider and sub-category dropdowns are always rebuilt (cleared).
  */
 function applyCategoryRules(fields, key) {
-  const next = { ...fields, provider: '', subCat: '' };
+  const next = { ...fields, provider: '', subCat: '', subItems: [] };
   if (key !== CAT.SCHOOLS) Object.assign(next, { schoolEstablished: '', schoolClasses: '', playhouse: '' });
   if (key !== CAT.TEMPLES) Object.assign(next, { templeOpen: '', templeClose: '', templeDayClosed: '', templeBreakStart: '', templeBreakEnd: '' });
   if (key === CAT.TEMPLES || key === CAT.SCHOOLS || key === CAT.CINEMA) next.bio = '';
@@ -302,6 +303,10 @@ export default function ServiceModal() {
     const value = e.target.value;
     setFields((prev) => ({ ...prev, templeDayClosed: value, ...(value === 'Yes' ? {} : { templeBreakStart: '', templeBreakEnd: '' }) }));
   };
+  const toggleSubItem = (option) => (e) => {
+    const checked = e.target.checked;
+    setFields((prev) => ({ ...prev, subItems: checked ? [...prev.subItems.filter((v) => v !== option), option] : prev.subItems.filter((v) => v !== option) }));
+  };
   const toggleCameraWorkType = (type) => (e) => {
     const checked = e.target.checked;
     setFields((prev) => ({ ...prev, cameraWorkType: checked ? type : prev.cameraWorkType === type ? '' : prev.cameraWorkType }));
@@ -359,13 +364,28 @@ export default function ServiceModal() {
               </select>
             </div>
           </div>
-          {/* Sub-category dropdown: shown (and required) for every category that has sub-categories,
-              e.g. Doctors → specialization, Readymade Garments → item type (Admin → Categories). */}
-          <div id="reg-subcat-wrapper" className={`${subOptions.length ? '' : 'hidden '}${isDoctor ? 'bg-rose-950/50 border-rose-500/40' : 'bg-violet-950/40 border-violet-500/40'} border rounded-xl p-3.5`}>
+          {/* Sub-categories (Admin → Sub-categories): Doctors pick one specialization from a dropdown;
+              other categories, e.g. Readymade Garments, tick every item type they sell. */}
+          {subOptions.length > 0 && !subCategoryIsSingle(key) && (
+            <fieldset id="reg-items-wrapper" className="bg-violet-950/40 border border-violet-500/40 rounded-xl p-3.5">
+              <legend className="sr-only">{subCategoryLabel(key)}</legend>
+              <p className="block text-xs font-extrabold mb-2 text-violet-300">{subCategoryLabel(key)} *</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
+                {subOptions.map((option) => (
+                  <label key={option} className="flex items-start gap-2 min-h-[32px] text-sm font-semibold text-slate-200 cursor-pointer">
+                    <input type="checkbox" className="reg-item-checkbox mt-0.5 w-4 h-4 accent-violet-500 shrink-0" value={option} checked={fields.subItems.includes(option)} onChange={toggleSubItem(option)} />
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </div>
+              <p id="reg-items-count" className="text-[11px] text-violet-300/80 mt-2">{fields.subItems.length ? `${fields.subItems.length} selected` : 'Tick at least one.'}</p>
+            </fieldset>
+          )}
+          <div id="reg-subcat-wrapper" className={`${subOptions.length && subCategoryIsSingle(key) ? '' : 'hidden '}${isDoctor ? 'bg-rose-950/50 border-rose-500/40' : 'bg-violet-950/40 border-violet-500/40'} border rounded-xl p-3.5`}>
             <label htmlFor="reg-subcat" className={`block text-xs font-extrabold mb-1 ${isDoctor ? 'text-rose-300' : 'text-violet-300'}`}>{subCategoryLabel(key)} *</label>{' '}
             <select
               id="reg-subcat"
-              required={subOptions.length > 0}
+              required={subOptions.length > 0 && subCategoryIsSingle(key)}
               value={fields.subCat}
               onChange={set('subCat')}
               className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm font-semibold text-white focus:outline-none focus:border-emerald-400"

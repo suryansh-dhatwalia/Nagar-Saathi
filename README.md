@@ -54,7 +54,7 @@ backend/                  the API server (Node.js + Express + PostgreSQL)
   src/app.js              Express app; routes/ public.js, user.js, admin.js
   src/collections.js      table ↔ website record mapping, what the public may see
   src/backup.js           backup export / restore (also old browser backups)
-deploy/                   AWS CloudFormation (S3 + CloudFront) and the website deploy script
+deploy/lightsail/          AWS Lightsail: server setup, nginx, the API service and the update script
 DEPLOY.md                 how to run locally and put both parts on AWS
 ```
 
@@ -72,4 +72,4 @@ DEPLOY.md                 how to run locally and put both parts on AWS
 
 ## Deploy
 
-See [DEPLOY.md](DEPLOY.md): website on S3 + CloudFront, API on Elastic Beanstalk, database on Amazon RDS.
+See [DEPLOY.md](DEPLOY.md): everything (website, API, PostgreSQL, photos and videos) on one AWS Lightsail server.

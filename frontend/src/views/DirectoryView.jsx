@@ -3,7 +3,7 @@ import ListingCard from '../components/cards/ListingCard';
 import { CAT } from '../constants/categories';
 import { trackAnalytics } from '../lib/analytics';
 import { inCity } from '../lib/city';
-import { subCategoriesOf } from '../lib/cms';
+import { subCategoriesOf, subTagsOf } from '../lib/cms';
 import { shuffle } from '../lib/format';
 import { reshuffleDirectory, resetDirectoryFilters, setDirectoryFilters, openServiceModal } from '../store/actions/ui';
 import { useCatKey, useFeature } from '../store/selectors';
@@ -26,14 +26,14 @@ function useFilteredListings() {
       if (item.status !== 'approved' || !ofCity(item)) return false;
       const itemKey = catKey(item.category);
       const matchCat = selectedKey === 'ALL' || item.category === category;
-      // Sub-category filter (Doctors' specialization, Garments' item type, ...). Older garment
-      // listings have only the "What do you sell?" ticks, which also count.
-      const matchSub = subCat === 'ALL' || item.subCategory === subCat || (item.garmentItems || []).includes(subCat);
+      // Sub-category filter: a doctor's specialization, or any of the items a shop ticked.
+      const tags = subTagsOf(item);
+      const matchSub = subCat === 'ALL' || tags.includes(subCat);
       const matchLoc = locality === 'ALL' || String(item.locality || '').toLowerCase().includes(locality.toLowerCase());
-      const subText = item.subCategory || '';
+      const subText = tags.join(' ');
       const schoolText = `${item.schoolClasses || ''} ${item.playhouseAvailable || ''}`;
       const aliasText = itemKey === CAT.PHYSIO ? 'physio therapy' : '';
-      const text = `${item.name} ${item.category} ${subText} ${schoolText} ${aliasText} ${item.locality} ${item.bio} ${(item.garmentItems || []).join(' ')}`.toLowerCase();
+      const text = `${item.name} ${item.category} ${subText} ${schoolText} ${aliasText} ${item.locality} ${item.bio}`.toLowerCase();
       const matchSearch = !searchVal || text.includes(searchVal);
       return matchCat && matchSub && matchLoc && matchSearch;
     });

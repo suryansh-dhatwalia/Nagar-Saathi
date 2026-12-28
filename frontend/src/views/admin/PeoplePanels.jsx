@@ -263,7 +263,7 @@ export function AutoBackupsSection({ hidden }) {
           </ul>
           {data.storage !== 's3' && (
             <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mt-3 leading-relaxed">
-              These backups are kept in the database, which protects against mistakes in the admin panel. On AWS, the database also has its own daily snapshots, and you can set BACKUP_S3_BUCKET so a copy is kept in S3 as well (see DEPLOY.md). Download a backup now and then to keep your own copy.
+              These backups are kept in the database, which protects against mistakes in the admin panel. Lightsail's automatic snapshots copy the whole server every day. To keep your own copy on your computer, use “Download everything (ZIP)” below now and then.
             </p>
           )}
         </>

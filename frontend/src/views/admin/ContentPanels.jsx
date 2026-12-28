@@ -5,6 +5,7 @@ import { deleteListing } from '../../store/actions/listings';
 import { adminAddContributor, adminDeleteContributor, adminUpdateContributor, deleteJobSeeker } from '../../store/actions/people';
 import { openJobSeekerProfile, openListingProfile, openModal } from '../../store/actions/ui';
 import { useStore } from '../../store/store';
+import { subTagsOf } from '../../lib/cms';
 
 const EMPTY = 'col-span-full bg-darkcard rounded-2xl border border-darkborder p-8 text-center text-sm text-slate-400';
 const INPUT = 'apna-input w-full px-3.5 py-2 bg-darkcard border border-darkborder rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500';
@@ -350,7 +351,7 @@ export function LiveListingsPanel({ hidden }) {
                   <td className="py-3 px-4">
                     <span className="text-xs font-semibold text-emerald-400">
                       {item.category}
-                      {item.subCategory ? ' (' + item.subCategory + ')' : ''}
+                      {subTagsOf(item).length ? ' (' + subTagsOf(item).join(', ') + ')' : ''}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-xs text-slate-300">Service Directory</td>

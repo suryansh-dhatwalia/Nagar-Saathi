@@ -147,5 +147,22 @@ export const cityLabel = (city, isDefault) => city.label + (isDefault ? ' (Defau
 /** Sub-categories for one category key ([] = none). */
 export const subCategoriesOf = (subCategories, key) => (subCategories && subCategories[key]) || [];
 
-/** The label above the sub-category dropdown. */
-export const subCategoryLabel = (key) => (key === 'Doctors' ? '🩺 Doctor Sub-Category / Specialization' : 'Sub-Category / Item Type');
+/**
+ * Doctors pick one specialization (a dropdown). Every other category with sub-categories, such as
+ * Readymade Garments, ticks all the item types it sells (checkboxes, saved as garmentItems).
+ */
+export const subCategoryIsSingle = (key) => key === 'Doctors';
+
+/** The label above the sub-category choice. */
+export const subCategoryLabel = (key) => (key === 'Doctors' ? '🩺 Doctor Sub-Category / Specialization' : 'Items you sell (tick all that apply)');
+
+/**
+ * Everything a listing is tagged with: the ticked item types, or the one specialization. Listings
+ * saved while garments used a dropdown have a single subCategory; it counts as one ticked item.
+ */
+export function subTagsOf(item) {
+  if (!item) return [];
+  const items = Array.isArray(item.garmentItems) ? item.garmentItems.filter((v) => typeof v === 'string' && v) : [];
+  if (items.length) return items;
+  return item.subCategory ? [item.subCategory] : [];
+}

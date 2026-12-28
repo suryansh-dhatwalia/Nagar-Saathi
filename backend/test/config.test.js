@@ -4,7 +4,7 @@ import { RDS_CA_FILE, loadConfig } from '../src/config.js';
 import { withoutSslParams } from '../src/db.js';
 
 // loadConfig reads process.env each time; these tests set it and put it back afterwards.
-const KEYS = ['DATABASE_URL', 'DATABASE_SSL', 'JWT_SECRET', 'ADMIN_SETUP_CODE', 'ALLOW_ADMIN_SETUP', 'ALLOW_LOCAL_DB', 'DATABASE_CA_FILE'];
+const KEYS = ['DATABASE_URL', 'DATABASE_SSL', 'JWT_SECRET', 'ADMIN_SETUP_CODE', 'ALLOW_ADMIN_SETUP', 'ALLOW_LOCAL_DB', 'DATABASE_CA_FILE', 'MEDIA_DIR'];
 const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 const setEnv = (values) => {
   for (const k of KEYS) delete process.env[k];
@@ -12,7 +12,7 @@ const setEnv = (values) => {
 };
 afterEach(() => setEnv(Object.fromEntries(Object.entries(saved).filter(([, v]) => v !== undefined))));
 
-const GOOD = { DATABASE_URL: 'postgres://u:p@db.example.com:5432/nagarsaathi', JWT_SECRET: 'b7f4c2e9a1d84f6b9c3e5a7d2f8b1c4e6a9d3f7b2c5e8a1d4f6b9c2e5a8d1f3b' };
+const GOOD = { DATABASE_URL: 'postgres://u:p@db.example.com:5432/nagarsaathi', JWT_SECRET: 'b7f4c2e9a1d84f6b9c3e5a7d2f8b1c4e6a9d3f7b2c5e8a1d4f6b9c2e5a8d1f3b', MEDIA_DIR: '/var/lib/nagarsaathi/media' };
 
 describe('Production configuration', () => {
   test('refuses to start without a database or JWT secret', () => {
@@ -36,6 +36,15 @@ describe('Production configuration', () => {
     assert.equal(config.databaseCaFile, RDS_CA_FILE);
     setEnv({ ...GOOD, DATABASE_SSL: 'false' });
     assert.throws(() => loadConfig({ production: true }), /must be encrypted/);
+  });
+
+  test('a database on the same server (Lightsail) needs no encryption; photos need MEDIA_DIR', () => {
+    setEnv({ ...GOOD, DATABASE_URL: 'postgres://nagarsaathi:pw@localhost:5432/nagarsaathi' });
+    const config = loadConfig({ production: true });
+    assert.equal(config.databaseSsl, false);
+    assert.equal(config.mediaDir, '/var/lib/nagarsaathi/media');
+    setEnv({ ...GOOD, DATABASE_URL: 'postgres://nagarsaathi:pw@127.0.0.1/nagarsaathi', MEDIA_DIR: '' });
+    assert.throws(() => loadConfig({ production: true }), /MEDIA_DIR is required/);
   });
 
   test('URL settings cannot switch the certificate check off', () => {

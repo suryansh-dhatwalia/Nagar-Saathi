@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { videoSrc } from '../../lib/media';
+import ListingVideo from '../common/ListingVideo';
 import { CAT, PROVIDER_CONFIG } from '../../constants/categories';
+import { subTagsOf } from '../../lib/cms';
 import { formatINR, onlyDigits, stars } from '../../lib/format';
 import { shareProfile } from '../../lib/share';
 import { mapUrlFor } from '../../lib/urls';
@@ -30,7 +32,9 @@ function ListingHeader({ item }) {
     <>
       <div className="flex flex-wrap items-center gap-2 mb-2 pr-8">
         <span className="bg-white/15 text-white text-xs font-bold px-3 py-0.5 rounded-full">{item.category}</span>
-        {item.subCategory && <span className={`${key === CAT.DOCTORS ? 'bg-rose-500' : 'bg-violet-600'} text-white text-xs font-extrabold px-3 py-0.5 rounded-full`}>{item.subCategory}{key === CAT.DOCTORS ? ' Specialist' : ''}</span>}
+        {subTagsOf(item).map((tag) => (
+          <span key={tag} className={`profile-subcat ${key === CAT.DOCTORS ? 'bg-rose-500' : 'bg-violet-600'} text-white text-xs font-extrabold px-3 py-0.5 rounded-full`}>{tag}{key === CAT.DOCTORS ? ' Specialist' : ''}</span>
+        ))}
         {key === CAT.SCHOOLS && item.schoolClasses && (
           <span className="bg-sky-500 text-slate-950 text-xs font-extrabold px-3 py-0.5 rounded-full">{item.schoolClasses} • Playhouse: {item.playhouseAvailable || 'N/A'}</span>
         )}
@@ -63,7 +67,7 @@ function ListingBody({ item }) {
       {videoUrl && (
         <div className="space-y-1.5">
           <span className="text-xs font-bold text-slate-400 block">🎬 Business Video</span>
-          <video id="profile-video" src={videoUrl} controls playsInline preload="metadata" className="w-full max-h-80 rounded-xl bg-black border border-darkborder" />
+          <ListingVideo id="profile-video" video={item.video} meta={meta} className="w-full max-h-80 rounded-xl bg-black border border-darkborder" />
         </div>
       )}
       {photos.length > 0 && (

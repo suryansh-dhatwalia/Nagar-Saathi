@@ -1,4 +1,5 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import archiver from 'archiver';
 import { isVideoKey } from '../media.js';
 import { accountSummary, deleteAccount, describeCounts } from '../accounts.js';
 import { checkPassword, hashPassword, passwordProblem, rateLimiter } from '../auth.js';
@@ -354,6 +355,67 @@ export function adminRoutes(api, { repo, tokens, sessions, viewerOf, requireAdmi
     await audit(req, 'Backup downloaded', '');
     res.set('Content-Disposition', `attachment; filename="nagarsaathi-backup-${backup.createdAt.slice(0, 10)}.json"`);
     res.json(backup);
+  });
+
+  // ---------- Download everything: data + photos + videos in one ZIP (Super Admin) ----------
+  // A browser download cannot send the admin token, so the panel first asks for a link that works
+  // for 10 minutes, signed with the server secret, and then opens it.
+
+  const EXPORT_MINUTES = 10;
+  const exportSig = (expires, by) => createHmac('sha256', config.jwtSecret).update(`export|${expires}|${by}`).digest('base64url');
+
+  api.get('/admin/media/stats', requireSuper, (req, res) => res.json(media.stats()));
+
+  api.post('/admin/export-link', requireSuper, async (req, res) => {
+    const by = (await viewerOf(req)).username || 'admin';
+    const expires = Math.floor(Date.now() / 1000) + EXPORT_MINUTES * 60;
+    const query = new URLSearchParams({ expires: String(expires), by, sig: exportSig(expires, by) });
+    res.json({ url: `/api/admin/export?${query}`, ...media.stats() });
+  });
+
+  api.get('/admin/export', limit('export', 20, 60 * 60 * 1000, 'Too many downloads in one hour. Try again later.'), async (req, res) => {
+    const expires = Number(req.query.expires);
+    const by = str(req.query.by, 40);
+    const expected = Buffer.from(exportSig(expires, by));
+    const given = Buffer.from(String(req.query.sig || ''));
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw new HttpError(403, 'This download link is not valid. Open it again from the admin panel.');
+    if (expires * 1000 < Date.now()) throw new HttpError(403, 'This download link has expired. Open it again from the admin panel.');
+
+    const backup = await exportBackup(repo);
+    const files = media.allFiles();
+    const day = backup.createdAt.slice(0, 10);
+    await repo.setSetting('lastBackupAt', backup.createdAt);
+    await repo.log('Everything downloaded (ZIP)', `${files.length} photo and video file(s)`, by);
+
+    res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="nagarsaathi-everything-${day}.zip"`, 'Cache-Control': 'no-store' });
+    const zip = archiver('zip', { zlib: { level: 6 }, forceZip64: false });
+    zip.on('warning', (error) => console.warn('ZIP: ' + error.message));
+    zip.on('error', (error) => {
+      console.warn('ZIP download failed: ' + error.message);
+      res.destroy(error);
+    });
+    zip.pipe(res);
+    zip.append(
+      [
+        'NagarSaathi: everything from the website, downloaded ' + backup.createdAt,
+        '',
+        'data/nagarsaathi-backup.json  All listings, donors, job seekers, used items, news, ads,',
+        '                              settings and the activity log. Admin → Data Backup →',
+        '                              Restore From File puts them back.',
+        'photos/                       Every photo (listings, used items, adverts, news, the logo).',
+        'videos/listings/              Every business video.',
+        '',
+        'The records refer to photos as /api/media/photos/<name> and to videos as',
+        'videos/listings/<name>. To put the files back on a server, copy the photos and videos',
+        'folders into its MEDIA_DIR (see DEPLOY.md, "Restore photos and videos").',
+        '',
+      ].join('\n'),
+      { name: 'README.txt' },
+    );
+    zip.append(JSON.stringify(backup, null, 1), { name: 'data/nagarsaathi-backup.json' });
+    // Photos and videos are already compressed: store them as they are (faster, same size).
+    for (const file of files) zip.file(file.path, { name: file.name, store: true });
+    await zip.finalize();
   });
 
   api.post('/admin/restore', requireSuper, async (req, res) => {

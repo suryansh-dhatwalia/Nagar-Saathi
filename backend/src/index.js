@@ -7,7 +7,7 @@ import { migrate, openDatabase } from './db.js';
 import { createRepository } from './repository.js';
 
 const config = loadConfig();
-if (config.production && !config.originSecret) {
+if (config.production && !config.originSecret && config.trustProxy > 1) {
   console.warn('Warning: ORIGIN_SECRET is not set, so the API can be called directly, bypassing CloudFront (see DEPLOY.md).');
 }
 const db = await openDatabase({ ...config, dataDir: LOCAL_DATA_DIR });
@@ -31,11 +31,11 @@ if (process.env.STATIC_DIR) {
 // Automatic daily backup (see src/autoBackup.js).
 const stopBackups = config.autoBackup ? app.locals.backups.schedule() : () => {};
 if (config.production && !config.backupBucket) {
-  console.warn('Warning: BACKUP_S3_BUCKET is not set, so automatic backups are kept in the database only (see DEPLOY.md).');
+  console.log('Automatic backups are kept in the database. Also keep Lightsail snapshots on, and download "everything" from the admin panel now and then (see DEPLOY.md).');
 }
 
 const server = app.listen(config.port, () => {
-  console.log(`NagarSaathi API on http://localhost:${config.port}/api (database: ${db.kind === 'pglite' ? 'local PGlite in ' + LOCAL_DATA_DIR : 'PostgreSQL'})`);
+  console.log(`NagarSaathi API on http://localhost:${config.port}/api (database: ${db.kind === 'pglite' ? 'local PGlite in ' + LOCAL_DATA_DIR : 'PostgreSQL'}; photos and videos in ${config.mediaDir})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

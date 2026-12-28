@@ -1,5 +1,5 @@
 import { KEY_PREFIX, KEYS } from '../../constants/storageKeys';
-import { api } from '../../lib/api';
+import { api, serverUrl } from '../../lib/api';
 import { fetchAnalytics, loadAnalytics, mergeAnalyticsEvents, resetAnalyticsEvents } from '../../lib/analytics';
 import { downloadBlob, readFileAsText, toCsv } from '../../lib/files';
 import { keysWithPrefix } from '../../lib/storage';
@@ -22,6 +22,31 @@ export async function downloadFullBackup() {
     downloadBlob(blob, 'nagarsaathi-backup-' + new Date().toLocaleDateString('en-CA') + '.json');
     setState({ lastBackupAt: backup.createdAt });
     showToast('Backup downloaded (' + Math.round(blob.size / 1024) + ' KB).', 'success');
+  } catch (error) {
+    handleRemoteError(error);
+  }
+}
+
+/** How many photos and videos the server holds, and their size. */
+export async function mediaStats() {
+  return api.get('/admin/media/stats');
+}
+
+/**
+ * Downloads one ZIP with everything: the data backup, every photo and every business video. The
+ * browser saves it straight to the Downloads folder, however big it is (it is not held in memory).
+ */
+export async function downloadEverything() {
+  try {
+    const link = await api.post('/admin/export-link');
+    const a = document.createElement('a');
+    a.href = serverUrl(link.url);
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setState({ lastBackupAt: new Date().toISOString() });
+    showToast(`Download started: data + ${link.photos} photo(s) + ${link.videos} video(s). Keep the ZIP somewhere safe.`, 'success');
   } catch (error) {
     handleRemoteError(error);
   }

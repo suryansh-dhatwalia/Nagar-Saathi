@@ -25,13 +25,17 @@ export async function accountSummary(repo, email, q = repo.query) {
 
 /** Deletes the account and everything linked to it, in one transaction. Returns the counts. */
 export async function deleteAccount(repo, email) {
-  return repo.tx(async (q) => {
+  let usedItems = [];
+  const result = await repo.tx(async (q) => {
     const counts = await accountSummary(repo, email, q);
+    usedItems = (await q('SELECT data FROM market_items WHERE seller_email = $1', [email])).rows.map((r) => r.data);
     for (const [, table, column] of PARTS) await q(`DELETE FROM ${table} WHERE ${column} = $1`, [email]);
     await q('DELETE FROM user_sessions WHERE email = $1', [email]);
     const { rows } = await q('DELETE FROM users WHERE email = $1 RETURNING email', [email]);
     return { ...counts, account: rows.length };
   });
+  if (repo.forgetPhotos) await repo.forgetPhotos('market', usedItems); // their photo files
+  return result;
 }
 
 export const describeCounts = (counts) =>

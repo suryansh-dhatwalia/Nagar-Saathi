@@ -58,7 +58,7 @@ export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientI
       // so the website's Google button always uses the same one.
       googleClientId: await googleClientId(),
       // Business video uploads: whether they are on, the size limit and where videos are served.
-      video: { enabled: media.enabled, maxMb: Math.round(media.maxBytes / 1024 / 1024), base: media.publicBase },
+      video: { enabled: media.enabled, maxMb: Math.round(media.maxBytes / 1024 / 1024), base: media.publicBase, storage: media.storage },
       // Coming Soon mode: true when this browser may see the real website anyway.
       previewAccess: viewer.admin || (await hasPreviewAccess(req)),
     };
@@ -97,18 +97,22 @@ export function publicRoutes(api, { repo, viewerOf, limit, config, googleClientI
     res.json(await media.uploadTicket({ type: String(input.type || ''), size: Number(input.size) }));
   });
 
-  /** Local development only: the upload itself (in production it goes straight to S3). */
+  /** Step 2: the upload itself, saved as a file on the server. */
   api.put('/media/upload/*key', async (req, res) => {
-    await media.receiveLocal(req, req.params.key.join('/'));
+    await media.receive(req, req.params.key.join('/'));
     res.status(204).end();
   });
 
-  /** Local development only: plays a listing video (CloudFront serves /media/ in production). */
+  /** Photos and listing videos (videos with seeking). Each address is unique and never changes. */
   api.get('/media/*key', (req, res, next) => {
-    const file = media.localFile(req.params.key.join('/'));
+    const file = media.fileFor(req.params.key.join('/'));
     if (!file) return next();
-    res.set('Cache-Control', 'public, max-age=3600');
-    res.sendFile(file);
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.sendFile(file, { cacheControl: false, dotfiles: 'deny' }, (error) => {
+      if (!error || res.headersSent) return;
+      if (error.status && error.status < 500) return res.status(error.status).end(); // e.g. 416: a range past the end
+      next(error);
+    });
   });
 
   // ---------- Coming Soon preview link ----------

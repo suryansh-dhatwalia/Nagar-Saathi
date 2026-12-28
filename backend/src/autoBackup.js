@@ -8,7 +8,7 @@ import { HttpError } from './collections.js';
  *    copy survives even if the database is lost. The server's AWS role needs s3:PutObject,
  *    s3:GetObject and s3:DeleteObject on it (see DEPLOY.md).
  *  - Without it (your Mac): files are kept in the database table auto_backups. That protects
- *    against mistakes in the admin panel; Amazon RDS's own daily snapshots protect the database.
+ *    against mistakes in the admin panel; Lightsail's daily snapshots protect the whole server.
  *
  * The newest BACKUP_KEEP files (default 14) are kept; older ones are deleted.
  */

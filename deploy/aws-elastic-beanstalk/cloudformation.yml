@@ -129,84 +129,6 @@ Resources:
               - s3:DeleteObject
             Resource: !Sub '${BackupBucket.Arn}/backups/*'
 
-  # Private bucket for business videos (MEDIA_S3_BUCKET). Browsers upload straight to it with
-  # short-lived signed links from the API; CloudFront serves approved videos at /media/...
-  # Uploads never attached to a listing (abandoned forms) are deleted after 2 days.
-  MediaBucket:
-    Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
-      BucketEncryption:
-        ServerSideEncryptionConfiguration:
-          - ServerSideEncryptionByDefault:
-              SSEAlgorithm: AES256
-      CorsConfiguration:
-        CorsRules:
-          # Uploads still need a signed link from the API, valid 15 minutes for one file.
-          - AllowedMethods: [PUT]
-            AllowedOrigins: ['*']
-            AllowedHeaders: [content-type, content-length]
-            MaxAge: 3000
-      LifecycleConfiguration:
-        Rules:
-          - Id: DeleteUnclaimedUploads
-            Status: Enabled
-            Prefix: media/videos/unclaimed/
-            ExpirationInDays: 2
-          - Id: AbortIncompleteUploads
-            Status: Enabled
-            AbortIncompleteMultipartUpload:
-              DaysAfterInitiation: 1
-
-  MediaBucketPolicy:
-    Type: AWS::S3::BucketPolicy
-    Properties:
-      Bucket: !Ref MediaBucket
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Sid: DenyInsecureTransport
-            Effect: Deny
-            Principal: '*'
-            Action: 's3:*'
-            Resource:
-              - !GetAtt MediaBucket.Arn
-              - !Sub '${MediaBucket.Arn}/*'
-            Condition:
-              Bool:
-                aws:SecureTransport: 'false'
-          # CloudFront may read only videos attached to listings, never unclaimed uploads.
-          - Sid: AllowCloudFrontReadListingVideos
-            Effect: Allow
-            Principal:
-              Service: cloudfront.amazonaws.com
-            Action: s3:GetObject
-            Resource: !Sub '${MediaBucket.Arn}/media/videos/listings/*'
-            Condition:
-              StringEquals:
-                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
-
-  # Attach to the Elastic Beanstalk instance role (like BackupAccessPolicy).
-  MediaAccessPolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      Description: NagarSaathi API - business videos in the private media bucket only
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Action:
-              - s3:PutObject
-              - s3:GetObject
-              - s3:DeleteObject
-            Resource: !Sub '${MediaBucket.Arn}/media/videos/*'
-
   OriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -279,11 +201,6 @@ Resources:
             OriginAccessControlId: !GetAtt OriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ''
-          - Id: s3-media
-            DomainName: !GetAtt MediaBucket.RegionalDomainName
-            OriginAccessControlId: !GetAtt OriginAccessControl.Id
-            S3OriginConfig:
-              OriginAccessIdentity: ''
           - !If
             - HasApi
             - Id: api
@@ -311,14 +228,18 @@ Resources:
             - EventType: viewer-request
               FunctionARN: !GetAtt CleanUrls.FunctionMetadata.FunctionARN
         CacheBehaviors:
-          # Business videos: cached at the edge (each file name is unique and never changes).
-          - PathPattern: /media/*
-            TargetOriginId: s3-media
-            ViewerProtocolPolicy: redirect-to-https
-            AllowedMethods: [GET, HEAD]
-            Compress: false
-            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed "CachingOptimized"
-            ResponseHeadersPolicyId: !Ref SecurityHeaders
+          # Business videos (kept in the database, played by the API): cached at the edge, since
+          # each video's address is unique and never changes. Saves the server and the database.
+          - !If
+            - HasApi
+            - PathPattern: /api/media/videos/listings/*
+              TargetOriginId: api
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD]
+              Compress: false
+              CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed "CachingOptimized"
+              ResponseHeadersPolicyId: !Ref SecurityHeaders
+            - !Ref 'AWS::NoValue'
           # The API: never cached; forwards every header (login tokens), cookie and query string.
           - !If
             - HasApi
@@ -374,9 +295,3 @@ Outputs:
   BackupPolicyArn:
     Description: Attach this policy to the Elastic Beanstalk instance role (aws-elasticbeanstalk-ec2-role).
     Value: !Ref BackupAccessPolicy
-  MediaBucketName:
-    Description: Business videos bucket. Set it as MEDIA_S3_BUCKET in Elastic Beanstalk.
-    Value: !Ref MediaBucket
-  MediaPolicyArn:
-    Description: Attach this policy to the Elastic Beanstalk instance role (aws-elasticbeanstalk-ec2-role).
-    Value: !Ref MediaAccessPolicy

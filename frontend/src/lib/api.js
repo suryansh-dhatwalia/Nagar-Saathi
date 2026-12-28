@@ -3,11 +3,14 @@ import { removeKey } from './storage';
 
 /**
  * HTTP client for the NagarSaathi API server.
- * The API is served under /api on the same domain (CloudFront routes it; in development
+ * The API is served under /api on the same domain (nginx routes it on the server; in development
  * Vite proxies it to the local server), so no CORS is needed. VITE_API_URL can point
  * elsewhere, e.g. https://api.example.com/api.
  */
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+
+/** Full address of a server path such as /api/admin/export?... (the API may be on another domain). */
+export const serverUrl = (path) => BASE.replace(/\/api$/, '') + path;
 
 // Admin session: kept in memory only, so reloading the page locks the admin panel (as before).
 let adminToken = '';
@@ -75,20 +78,30 @@ export function sendBeacon(path, body) {
 }
 
 /**
- * Uploads a business video: asks the server for an upload link, then sends the file straight
- * there (S3 in production) with progress. Resolves to the upload key the listing form sends.
+ * Uploads a business video: asks the server for a short-lived upload link, then sends the file to
+ * the server (which keeps it as a file) with progress. Resolves to the upload key the listing form sends.
  * `onProgress(0..1)`; abort with `signal`.
  */
 export async function uploadVideo(file, { onProgress, signal } = {}) {
   const ticket = await api.post('/media/upload-ticket', { type: file.type, size: file.size });
-  // Local development links are relative to the API ("/api/media/upload/..."); S3 links are absolute.
+  // Upload links are relative to the API ("/api/media/upload/...").
   const url = /^https?:\/\//.test(ticket.url) ? ticket.url : BASE.replace(/\/api$/, '') + ticket.url;
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(ticket.method || 'PUT', url);
     Object.entries(ticket.headers || {}).forEach(([k, v]) => xhr.setRequestHeader(k, v));
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError('The video upload failed (' + xhr.status + '). Please try again.', xhr.status)));
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve();
+      let reason = '';
+      try {
+        const answer = JSON.parse(xhr.responseText);
+        reason = (answer.error && (answer.error.message || answer.error)) || '';
+      } catch {
+        /* not JSON */
+      }
+      reject(new ApiError(typeof reason === 'string' && reason ? reason : 'The video upload failed (' + xhr.status + '). Please try again.', xhr.status));
+    };
     xhr.onerror = () => reject(new ApiError('The video upload failed. Check your internet connection and try again.', 0));
     xhr.onabort = () => reject(new ApiError('Upload cancelled.', 0, 'aborted'));
     if (signal) signal.addEventListener('abort', () => xhr.abort(), { once: true });

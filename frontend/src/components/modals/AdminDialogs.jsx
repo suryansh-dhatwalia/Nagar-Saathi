@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { videoSrc } from '../../lib/media';
+import { categoryKey } from '../../lib/categories';
+import { subCategoriesOf, subCategoryIsSingle, subTagsOf } from '../../lib/cms';
+import ListingVideo from '../common/ListingVideo';
 import { addDaysStr, addMonthsInclusive, todayStr } from '../../lib/dates';
 import { saveAdDuration } from '../../store/actions/ads';
 import { confirmDeleteCategory } from '../../store/actions/categories';
@@ -35,7 +38,7 @@ function listingFields(item, categories) {
   return [
     { label: 'Name', key: 'name' },
     { label: 'Category', key: 'category', options: cats },
-    { label: 'Sub-category / Specialty', key: 'subCategory' },
+    { label: 'Doctor specialization (Doctors only)', key: 'subCategory' },
     { label: 'Provider / Company (if any)', key: 'providerName' },
     { label: 'Locality / Address', key: 'locality' },
     { label: 'Phone', key: 'phone', type: 'tel' },
@@ -78,6 +81,12 @@ function AdminEditForm({ type, id, item }) {
   const meta = useStore((s) => s.serverMeta);
   const videoUrl = type === 'listing' ? videoSrc(item.video, meta) : '';
   const [removeVideo, setRemoveVideo] = useState(false);
+  // Item types the business sells (e.g. Readymade Garments): ticked here, like in the listing form.
+  const subCategories = useStore((s) => s.subCategories);
+  const editKey = type === 'listing' ? categoryKey(categories, values.category) : '';
+  const itemOptions = type === 'listing' && !subCategoryIsSingle(editKey) ? subCategoriesOf(subCategories, editKey) : [];
+  const [items, setItems] = useState(() => (type === 'listing' ? subTagsOf(item) : []));
+  const toggleItem = (option) => (e) => setItems((prev) => (e.target.checked ? [...prev.filter((v) => v !== option), option] : prev.filter((v) => v !== option)));
 
   return (
     <div className="apna-surface bg-darksurface border border-darkborder rounded-2xl w-full max-w-lg p-5 my-4 shadow-xl">
@@ -107,10 +116,24 @@ function AdminEditForm({ type, id, item }) {
           </div>
         ))}
       </div>
+      {itemOptions.length > 0 && (
+        <fieldset id="admin-edit-items" className="mt-3 bg-darkcard border border-darkborder rounded-xl p-3">
+          <legend className="sr-only">Items sold</legend>
+          <p className="text-xs font-bold text-slate-300 mb-2">Items sold (tick all that apply)</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
+            {itemOptions.map((option) => (
+              <label key={option} className="flex items-start gap-2 text-sm font-semibold text-slate-200 cursor-pointer">
+                <input type="checkbox" className="mt-0.5 w-4 h-4 accent-violet-500 shrink-0" checked={items.includes(option)} onChange={toggleItem(option)} />
+                <span>{option}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {videoUrl && (
         <div id="admin-edit-video" className="mt-3 bg-darkcard border border-darkborder rounded-xl p-3 space-y-2">
           <p className="text-xs font-bold text-slate-300">🎬 Business video</p>
-          {!removeVideo && <video src={videoUrl} controls playsInline preload="metadata" className="w-full max-h-48 rounded-lg bg-black" />}
+          {!removeVideo && <ListingVideo video={item.video} meta={meta} className="w-full max-h-48 rounded-lg bg-black" />}
           <label className="flex items-center gap-2 text-xs font-bold text-rose-300">
             <input type="checkbox" id="admin-edit-remove-video" checked={removeVideo} onChange={(e) => setRemoveVideo(e.target.checked)} />
             Remove this video (it is deleted when you save)
@@ -120,7 +143,7 @@ function AdminEditForm({ type, id, item }) {
       <div className="flex gap-2 mt-4">
         <button
           type="button"
-          onClick={() => saveAdminEdit(type, id, values, { removeVideo })}
+          onClick={() => saveAdminEdit(type, id, values, { removeVideo, garmentItems: itemOptions.length ? itemOptions.filter((o) => items.includes(o)) : null })}
           className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2.5 rounded-xl text-sm"
         >
           Save Changes

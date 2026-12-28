@@ -4,7 +4,9 @@ import { saveMistriContact } from '../../store/actions/adminContent';
 import { switchAdminSubTab } from '../../store/actions/ui';
 import {
   backupAnalyticsJson,
+  downloadEverything,
   downloadFullBackup,
+  mediaStats,
   exportAnalyticsCsv,
   hasBrowserData,
   lastBackupTime,
@@ -35,6 +37,42 @@ function FilePickerButton({ id, className, label, onFile }) {
 
 // ---------- Backup ----------
 
+const sizeText = (bytes) => (bytes >= 1024 * 1024 * 1024 ? (bytes / 1024 / 1024 / 1024).toFixed(1) + ' GB' : bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB');
+
+/** Download everything (data + photos + videos) as one ZIP, to keep on your own computer or drive. */
+function EverythingCard() {
+  const [stats, setStats] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    mediaStats().then((s) => live && setStats(s), () => live && setStats(false));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const total = stats ? stats.photoBytes + stats.videoBytes : 0;
+  const start = async () => {
+    setBusy(true);
+    await downloadEverything();
+    setTimeout(() => setBusy(false), 3000);
+  };
+  return (
+    <div id="backup-everything-card" className="apna-surface bg-darksurface border border-emerald-500/40 rounded-2xl p-4 sm:p-5">
+      <h3 className="apna-text-main text-base font-extrabold text-white">📦 Download everything: data, photos and videos</h3>
+      <p className="apna-text-sub text-xs text-slate-400 mt-1">One ZIP file with the full data backup, every photo (listings, used items, adverts, news, logo) and every business video, all stored on your Lightsail server. Save it on your computer or an external drive to keep a complete copy on one device.</p>
+      <div className="grid grid-cols-3 gap-2 mt-3" id="backup-media-stats">
+        <div className="bg-darkcard border border-darkborder rounded-xl p-3"><p className="text-slate-400 text-[11px]">Photos</p><p className="text-lg font-extrabold text-white">{stats ? stats.photos : '…'}</p></div>
+        <div className="bg-darkcard border border-darkborder rounded-xl p-3"><p className="text-slate-400 text-[11px]">Videos</p><p className="text-lg font-extrabold text-white">{stats ? stats.videos : '…'}</p></div>
+        <div className="bg-darkcard border border-darkborder rounded-xl p-3"><p className="text-slate-400 text-[11px]">Size</p><p className="text-lg font-extrabold text-white">{stats ? sizeText(total) : '…'}</p></div>
+      </div>
+      <button id="backup-everything" onClick={start} disabled={busy} className="mt-4 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-extrabold px-4 py-2.5 rounded-xl">
+        {busy ? 'Starting download…' : '⬇ Download everything (ZIP)'}
+      </button>
+      <p className="text-[11px] text-slate-400 mt-2">The download link works for 10 minutes. Large sites can take a while: keep the tab open until your browser says the download is finished.</p>
+    </div>
+  );
+}
+
 export function BackupPanel({ hidden }) {
   const listings = useStore((s) => s.listings);
   const jobSeekers = useStore((s) => s.jobSeekers);
@@ -52,6 +90,7 @@ export function BackupPanel({ hidden }) {
 
   return (
     <div id="admin-panel-backup" className={`${hidden ? 'hidden ' : ''}space-y-4`}>
+      {!hidden && <EverythingCard />}
       <div className="apna-surface bg-darksurface border border-sky-500/40 rounded-2xl p-4 sm:p-5">
         <h3 className="apna-text-main text-base font-extrabold text-white">💾 Data Backup &amp; Restore</h3>
         <p className="apna-text-sub text-xs text-slate-400 mt-1">Download one file with everything in the database: services, job seekers, blood donors, help requests, news, ads, centres, contributors, reviews, categories, the activity log and analytics. Keep it somewhere safe (Google Drive / WhatsApp to yourself).</p>
@@ -65,7 +104,7 @@ export function BackupPanel({ hidden }) {
           <FilePickerButton id="backup-restore-file" label="↥ Restore From File" onFile={restoreFullBackup} className="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold px-4 py-2.5 rounded-xl" />
         </div>
         <p id="backup-last" className="text-xs text-slate-400 mt-3">{last ? 'Last backup downloaded: ' + new Date(last).toLocaleString('en-IN') : '⚠️ No backup has been downloaded yet.'}</p>
-        <p className="text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 text-xs leading-relaxed mt-3"><strong>Important:</strong> all data is saved on the server for every visitor. The server's database also keeps automatic daily backups (Amazon RDS). Restoring a file <strong>replaces the live website data</strong> with the file's data, so download a fresh backup before you restore.</p>
+        <p className="text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 text-xs leading-relaxed mt-3"><strong>Important:</strong> all data is saved on the server for every visitor. The server also keeps automatic daily backups, and Lightsail snapshots copy the whole server (data, photos and videos). Restoring a file <strong>replaces the live website data</strong> with the file's data, so download a fresh backup before you restore.</p>
         {browserData && (
           <div className="mt-3 bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-3">
             <p className="text-xs text-indigo-200 leading-relaxed"><strong>Old data found in this browser.</strong> This browser still holds data saved before the website had a server. Copy it to the server once so everyone can see it.</p>
