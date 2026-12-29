@@ -27,10 +27,10 @@ async function sendServiceListing(form, photos, video) {
   const key = categoryKey(s.categories, form.category);
   const is = (k) => key === k;
 
-  // Any category with sub-categories (Admin → Sub-categories) needs a choice: Doctors pick one
-  // specialization; others (e.g. Readymade Garments) tick every item type they sell.
+  // Any category with sub-categories (Admin → Sub-categories) needs a choice: a dropdown (pick one,
+  // e.g. a doctor's specialization) or checkboxes (tick all, e.g. the items a garment shop sells).
   const subOptions = subCategoriesOf(s.subCategories, key);
-  const single = subCategoryIsSingle(key);
+  const single = subCategoryIsSingle(s.subCategoryModes, key);
   const subCategory = single && subOptions.includes(form.subCat) ? form.subCat : '';
   const garmentItems = single ? [] : subOptions.filter((option) => (form.subItems || []).includes(option));
   const schoolClasses = is(CAT.SCHOOLS) ? form.schoolClasses : '';
@@ -70,8 +70,8 @@ async function sendServiceListing(form, photos, video) {
   if (is(CAT.TEMPLES) && templeDayClosed === 'Yes' && (!templeBreakStart || !templeBreakEnd)) {
     return fail('Please enter the daytime closing and reopening times.');
   }
-  if (subOptions.length && single && !subCategory) return fail('Please select a Doctor Sub-Category / Specialization.');
-  if (subOptions.length && !single && !garmentItems.length) return fail('Please tick at least one item you sell.');
+  if (subOptions.length && single && !subCategory) return fail(is(CAT.DOCTORS) ? 'Please select a Doctor Sub-Category / Specialization.' : 'Please select a sub-category.');
+  if (subOptions.length && !single && !garmentItems.length) return fail(key === 'Readymade Garments' ? 'Please tick at least one item you sell.' : 'Please tick at least one sub-category.');
   if (is(CAT.SCHOOLS) && (!schoolClasses || !playhouseAvailable || !schoolEstablishedDate)) {
     return fail('Please select Classes Covered, Playhouse availability, and the school established date.');
   }

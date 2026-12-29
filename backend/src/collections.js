@@ -259,10 +259,11 @@ export function publicReview(review, viewer) {
  *   cityGuide     → famous places, markets and offices [{ id, city, type, badge, title, ... }]
  *   newsTags, centreCategories, forumCategories, quickSearches → editable lists
  *   subCategories → { category key: [sub-categories] } (Doctors, Readymade Garments, ...)
+ *   subCategoryModes → { category key: 'single' (dropdown, pick one) | 'multi' (checkboxes) }
  */
 export const PUBLIC_SETTINGS = [
   'adPricing', 'features', 'categoryOverrides', 'garmentOptions', 'mistriContact', 'googleClientId',
-  'siteContent', 'cities', 'localities', 'cityGuide', 'newsTags', 'centreCategories', 'forumCategories', 'quickSearches', 'subCategories', 'homeCategories', 'comingSoon',
+  'siteContent', 'cities', 'localities', 'cityGuide', 'newsTags', 'centreCategories', 'forumCategories', 'quickSearches', 'subCategories', 'subCategoryModes', 'homeCategories', 'comingSoon',
 ];
 export const ADMIN_SETTINGS = [...PUBLIC_SETTINGS, 'lastBackupAt', 'lastAutoBackupAt', 'previewKey'];
 /** Settings the server writes itself; the admin "save setting" route refuses them. */

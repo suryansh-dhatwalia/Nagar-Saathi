@@ -70,6 +70,12 @@ export function saveSubCategories(categoryKey, list) {
   return saveSetting('subCategories', next, 'subCategories', next, 'Sub-categories saved', categoryKey + ': ' + list.length);
 }
 
+/** Dropdown (pick one) or checkboxes (tick several) for one category's sub-categories. */
+export function saveSubCategoryMode(categoryKey, mode) {
+  const next = { ...getState().subCategoryModes, [categoryKey]: mode };
+  return saveSetting('subCategoryModes', next, 'subCategoryModes', next, 'Choice type saved', categoryKey + ': ' + (mode === 'single' ? 'dropdown' : 'checkboxes'));
+}
+
 // ---------- Admin accounts (Super Admin) ----------
 
 export const fetchAdminAccounts = () => api.get('/admin/accounts');

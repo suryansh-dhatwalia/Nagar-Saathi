@@ -122,6 +122,11 @@ export function cmsFromSettings(settings = {}) {
   const cities = Array.isArray(settings.cities) && settings.cities.length
     ? settings.cities.filter((c) => c && c.value).map((c) => ({ value: String(c.value), label: String(c.label || c.value), live: c.live !== false }))
     : DEFAULT_CITIES;
+  const savedModes = isObject(settings.subCategoryModes) ? settings.subCategoryModes : {};
+  const subCategoryModes = { ...DEFAULT_SUBCATEGORY_MODES };
+  Object.entries(savedModes).forEach(([k, v]) => {
+    if (v === 'single' || v === 'multi') subCategoryModes[k] = v;
+  });
   return {
     siteContent: { ...DEFAULT_SITE_CONTENT, ...(isObject(settings.siteContent) ? settings.siteContent : {}) },
     cities,
@@ -129,6 +134,7 @@ export function cmsFromSettings(settings = {}) {
     cityGuide: Array.isArray(settings.cityGuide) ? settings.cityGuide : DEFAULT_CITY_GUIDE,
     lists,
     subCategories,
+    subCategoryModes,
     homeCategories: stringList(settings.homeCategories) || [...DEFAULT_HOME_CATEGORIES],
     comingSoon: { ...DEFAULT_COMING_SOON, ...(isObject(settings.comingSoon) ? settings.comingSoon : {}) },
     previewKey: typeof settings.previewKey === 'string' ? settings.previewKey : '',
@@ -148,13 +154,21 @@ export const cityLabel = (city, isDefault) => city.label + (isDefault ? ' (Defau
 export const subCategoriesOf = (subCategories, key) => (subCategories && subCategories[key]) || [];
 
 /**
- * Doctors pick one specialization (a dropdown). Every other category with sub-categories, such as
- * Readymade Garments, ticks all the item types it sells (checkboxes, saved as garmentItems).
+ * How people choose a category's sub-categories, set per category in Admin → Sub-categories:
+ *   'single' → a dropdown, pick one (saved as subCategory), e.g. a doctor's specialization;
+ *   'multi'  → checkboxes, tick all that apply (saved as garmentItems), e.g. the items a shop sells.
+ * Doctors start as a dropdown; every other category starts with checkboxes.
  */
-export const subCategoryIsSingle = (key) => key === 'Doctors';
+export const DEFAULT_SUBCATEGORY_MODES = { Doctors: 'single' };
+export const subCategoryMode = (modes, key) => (modes && modes[key]) || DEFAULT_SUBCATEGORY_MODES[key] || 'multi';
+export const subCategoryIsSingle = (modes, key) => subCategoryMode(modes, key) === 'single';
 
 /** The label above the sub-category choice. */
-export const subCategoryLabel = (key) => (key === 'Doctors' ? '🩺 Doctor Sub-Category / Specialization' : 'Items you sell (tick all that apply)');
+export function subCategoryLabel(modes, key) {
+  if (key === 'Doctors') return subCategoryIsSingle(modes, key) ? '🩺 Doctor Sub-Category / Specialization' : '🩺 Specializations (tick all that apply)';
+  if (key === 'Readymade Garments') return subCategoryIsSingle(modes, key) ? 'Main item you sell' : 'Items you sell (tick all that apply)';
+  return subCategoryIsSingle(modes, key) ? 'Sub-Category / Type' : 'Sub-categories (tick all that apply)';
+}
 
 /**
  * Everything a listing is tagged with: the ticked item types, or the one specialization. Listings

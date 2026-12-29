@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { DEFAULT_CITY } from '../../constants/content';
-import { CITY_GUIDE_TYPES, DEFAULT_CITIES, DEFAULT_HOME_CATEGORIES, DEFAULT_LISTS, DEFAULT_LOGO, DEFAULT_SITE_CONTENT, LIST_INFO, subCategoriesOf } from '../../lib/cms';
+import { CITY_GUIDE_TYPES, DEFAULT_CITIES, DEFAULT_HOME_CATEGORIES, DEFAULT_LISTS, DEFAULT_LOGO, DEFAULT_SITE_CONTENT, LIST_INFO, subCategoriesOf, subCategoryMode } from '../../lib/cms';
 import { cityOf } from '../../lib/city';
 import { compressImageToJpeg } from '../../lib/files';
 import { makeId } from '../../lib/format';
-import { saveCities, saveCityGuide, saveHomeCategories, saveList, saveLocalities, saveSiteContent, saveSubCategories } from '../../store/actions/cms';
+import { saveCities, saveCityGuide, saveHomeCategories, saveList, saveLocalities, saveSiteContent, saveSubCategories, saveSubCategoryMode } from '../../store/actions/cms';
 import { showToast } from '../../store/actions/toast';
 import { useStore } from '../../store/store';
 
@@ -494,6 +494,7 @@ export function SubCategoriesPanel({ hidden }) {
   const categories = useStore((s) => s.categories);
   const subCategories = useStore((s) => s.subCategories);
   const listings = useStore((s) => s.listings);
+  const subCategoryModes = useStore((s) => s.subCategoryModes);
   const [key, setKey] = useState('Readymade Garments');
   const selected = categories.find((c) => c.key === key) || categories[0];
   const withSubs = categories.filter((c) => subCategoriesOf(subCategories, c.key).length);
@@ -502,12 +503,12 @@ export function SubCategoriesPanel({ hidden }) {
   if (!selected) return null;
   return (
     <div id="admin-panel-subcategories" className={`${hidden ? 'hidden ' : ''}grid grid-cols-1 xl:grid-cols-[1fr_2fr] gap-4`}>
-      <Card title="🗂️ Categories with sub-categories" help="When a category has sub-categories, the registration form asks for one (required), Find Services gets a type filter, and listing cards show it as a badge.">
+      <Card title="🗂️ Categories with sub-categories" help="When a category has sub-categories, the registration form asks for them (required), Find Services gets a type filter, and listing cards show them as badges. For each category, choose a dropdown (pick one) or checkboxes (tick several).">
         <ul className="space-y-1.5">
           {withSubs.map((c) => (
             <li key={c.key}>
               <button type="button" onClick={() => setKey(c.key)} className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold border ${c.key === selected.key ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-darkcard text-slate-200 border-darkborder'}`}>
-                {c.emoji} {c.name} <span className="opacity-70">({subCategoriesOf(subCategories, c.key).length})</span>
+                {c.emoji} {c.name} <span className="opacity-70">({subCategoriesOf(subCategories, c.key).length} · {subCategoryMode(subCategoryModes, c.key) === 'single' ? 'dropdown' : 'checkboxes'})</span>
               </button>
             </li>
           ))}
@@ -521,6 +522,35 @@ export function SubCategoriesPanel({ hidden }) {
         </Field>
       </Card>
       <Card id="cms-subcat-editor" title={`${selected.emoji} ${selected.name}: sub-categories`} help={`${used.length} listing(s) already use a sub-category here. Renaming or removing one does not change those listings.`}>
+        <fieldset id="cms-subcat-mode" className="mb-4 bg-darkcard border border-darkborder rounded-xl p-3">
+          <legend className="sr-only">How people choose</legend>
+          <p className="text-xs font-extrabold text-slate-200 mb-2">How do people choose in the registration form?</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {[
+              ['multi', '☑️ Checkboxes', 'Tick all that apply (e.g. the items a shop sells)'],
+              ['single', '🔽 Dropdown', 'Pick only one (e.g. a doctor’s specialization)'],
+            ].map(([mode, title, hint]) => {
+              const on = subCategoryMode(subCategoryModes, selected.key) === mode;
+              return (
+                <label key={mode} className={`flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer ${on ? 'border-emerald-500 bg-emerald-600/15' : 'border-darkborder'}`}>
+                  <input
+                    type="radio"
+                    name="cms-subcat-mode"
+                    value={mode}
+                    checked={on}
+                    onChange={() => saveSubCategoryMode(selected.key, mode)}
+                    className="mt-0.5 w-4 h-4 accent-emerald-500 shrink-0"
+                  />
+                  <span>
+                    <span className="block text-sm font-bold text-slate-100">{title}</span>
+                    <span className="block text-[11px] text-slate-400">{hint}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2">Saved straight away. Listings keep what they already chose.</p>
+        </fieldset>
         <ListEditor
           key={selected.key}
           id="cms-subcat-list"

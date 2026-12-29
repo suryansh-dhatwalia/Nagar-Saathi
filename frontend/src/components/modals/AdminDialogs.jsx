@@ -38,7 +38,7 @@ function listingFields(item, categories) {
   return [
     { label: 'Name', key: 'name' },
     { label: 'Category', key: 'category', options: cats },
-    { label: 'Doctor specialization (Doctors only)', key: 'subCategory' },
+    { label: 'Sub-category (for categories that use a dropdown)', key: 'subCategory' },
     { label: 'Provider / Company (if any)', key: 'providerName' },
     { label: 'Locality / Address', key: 'locality' },
     { label: 'Phone', key: 'phone', type: 'tel' },
@@ -84,7 +84,8 @@ function AdminEditForm({ type, id, item }) {
   // Item types the business sells (e.g. Readymade Garments): ticked here, like in the listing form.
   const subCategories = useStore((s) => s.subCategories);
   const editKey = type === 'listing' ? categoryKey(categories, values.category) : '';
-  const itemOptions = type === 'listing' && !subCategoryIsSingle(editKey) ? subCategoriesOf(subCategories, editKey) : [];
+  const subCategoryModes = useStore((s) => s.subCategoryModes);
+  const itemOptions = type === 'listing' && !subCategoryIsSingle(subCategoryModes, editKey) ? subCategoriesOf(subCategories, editKey) : [];
   const [items, setItems] = useState(() => (type === 'listing' ? subTagsOf(item) : []));
   const toggleItem = (option) => (e) => setItems((prev) => (e.target.checked ? [...prev.filter((v) => v !== option), option] : prev.filter((v) => v !== option)));
 

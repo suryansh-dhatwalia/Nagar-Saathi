@@ -274,6 +274,7 @@ export default function ServiceModal() {
   const openState = useStore((s) => s.modals.serviceForm);
   const categories = useStore((s) => s.categories);
   const subCategories = useStore((s) => s.subCategories);
+  const subCategoryModes = useStore((s) => s.subCategoryModes);
   const currentHandle = useStore((s) => s.currentContributorHandle);
   const activeCity = useStore((s) => s.activeCity);
   const open = !!openState;
@@ -324,6 +325,7 @@ export default function ServiceModal() {
 
   const is = (k) => key === k;
   const subOptions = subCategoriesOf(subCategories, key);
+  const singleSub = subCategoryIsSingle(subCategoryModes, key);
   const isDoctor = is(CAT.DOCTORS);
   const isTemple = is(CAT.TEMPLES);
   const isCinema = is(CAT.CINEMA);
@@ -366,10 +368,10 @@ export default function ServiceModal() {
           </div>
           {/* Sub-categories (Admin → Sub-categories): Doctors pick one specialization from a dropdown;
               other categories, e.g. Readymade Garments, tick every item type they sell. */}
-          {subOptions.length > 0 && !subCategoryIsSingle(key) && (
+          {subOptions.length > 0 && !singleSub && (
             <fieldset id="reg-items-wrapper" className="bg-violet-950/40 border border-violet-500/40 rounded-xl p-3.5">
-              <legend className="sr-only">{subCategoryLabel(key)}</legend>
-              <p className="block text-xs font-extrabold mb-2 text-violet-300">{subCategoryLabel(key)} *</p>
+              <legend className="sr-only">{subCategoryLabel(subCategoryModes, key)}</legend>
+              <p className="block text-xs font-extrabold mb-2 text-violet-300">{subCategoryLabel(subCategoryModes, key)} *</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
                 {subOptions.map((option) => (
                   <label key={option} className="flex items-start gap-2 min-h-[32px] text-sm font-semibold text-slate-200 cursor-pointer">
@@ -381,11 +383,11 @@ export default function ServiceModal() {
               <p id="reg-items-count" className="text-[11px] text-violet-300/80 mt-2">{fields.subItems.length ? `${fields.subItems.length} selected` : 'Tick at least one.'}</p>
             </fieldset>
           )}
-          <div id="reg-subcat-wrapper" className={`${subOptions.length && subCategoryIsSingle(key) ? '' : 'hidden '}${isDoctor ? 'bg-rose-950/50 border-rose-500/40' : 'bg-violet-950/40 border-violet-500/40'} border rounded-xl p-3.5`}>
-            <label htmlFor="reg-subcat" className={`block text-xs font-extrabold mb-1 ${isDoctor ? 'text-rose-300' : 'text-violet-300'}`}>{subCategoryLabel(key)} *</label>{' '}
+          <div id="reg-subcat-wrapper" className={`${subOptions.length && singleSub ? '' : 'hidden '}${isDoctor ? 'bg-rose-950/50 border-rose-500/40' : 'bg-violet-950/40 border-violet-500/40'} border rounded-xl p-3.5`}>
+            <label htmlFor="reg-subcat" className={`block text-xs font-extrabold mb-1 ${isDoctor ? 'text-rose-300' : 'text-violet-300'}`}>{subCategoryLabel(subCategoryModes, key)} *</label>{' '}
             <select
               id="reg-subcat"
-              required={subOptions.length > 0 && subCategoryIsSingle(key)}
+              required={subOptions.length > 0 && singleSub}
               value={fields.subCat}
               onChange={set('subCat')}
               className="apna-input w-full px-3.5 py-2.5 bg-darkcard border border-darkborder rounded-xl text-sm font-semibold text-white focus:outline-none focus:border-emerald-400"
