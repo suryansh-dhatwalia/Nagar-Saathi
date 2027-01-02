@@ -104,7 +104,7 @@ export function loadData() {
 export function handleRemoteError(error) {
   if (error && error.code === 'admin_auth') {
     setAdminToken('');
-    setState({ isAdminUnlocked: false });
+    setState({ isAdminUnlocked: false, adminAccount: null });
     showToast('Your admin session has ended. Please log in again.', 'error');
     loadData();
     return;

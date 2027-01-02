@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createAdminPassword, lockAdmin, unlockAdmin } from '../../store/actions/auth';
 import { downloadFullBackup } from '../../store/actions/backup';
+import { loadData } from '../../store/actions/sync';
 import { switchAdminSubTab, switchTab, toggleTheme } from '../../store/actions/ui';
 import { DEFAULT_LOGO } from '../../lib/cms';
 import { useStore } from '../../store/store';
@@ -310,10 +311,21 @@ function MobileNav({ groups, active, current, badges }) {
   );
 }
 
-const FALLBACK_ACCOUNT = { role: 'super', roleName: 'Super Admin', name: 'Admin', username: 'admin' };
+/** Shown after login until the server has said which role this account has. */
+function AccountLoading() {
+  return (
+    <div id="admin-account-loading" className="apna-surface max-w-md mx-auto bg-darksurface rounded-2xl border border-darkborder shadow-xl p-6 sm:p-8 text-center my-6">
+      <div className="text-4xl mb-3">🛡️</div>
+      <p className="apna-text-sub text-sm text-slate-400">Loading your admin account…</p>
+      <div className="flex justify-center gap-4 mt-4 text-xs font-bold">
+        <button type="button" onClick={loadData} className="text-emerald-400 hover:underline">Try again</button>
+        <button type="button" onClick={lockAdmin} className="text-slate-400 hover:underline">Logout</button>
+      </div>
+    </div>
+  );
+}
 
-function Workspace() {
-  const account = useStore((s) => s.adminAccount) || FALLBACK_ACCOUNT;
+function Workspace({ account }) {
   const requested = useStore((s) => s.adminSubTab);
   const badges = useBadges();
   const groups = sectionsFor(account.role);
@@ -378,12 +390,13 @@ function Workspace() {
 
 export default function AdminView({ hidden }) {
   const unlocked = useStore((s) => s.isAdminUnlocked);
+  const account = useStore((s) => s.adminAccount);
   return (
     <div id="view-admin" className={`${hidden ? 'hidden ' : ''}fade-in min-h-screen`}>
       <AdminHeader />
       <section className="max-w-[90rem] mx-auto px-3.5 sm:px-6 lg:px-8 py-6">
         {!unlocked && <LockScreen />}
-        {unlocked && <Workspace />}
+        {unlocked && (account ? <Workspace account={account} /> : <AccountLoading />)}
       </section>
     </div>
   );

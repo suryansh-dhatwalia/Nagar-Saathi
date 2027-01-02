@@ -59,9 +59,12 @@ export const currentVerifiedUser = () => (isVerifiedUser(getState().loggedInUser
 
 async function enterAdmin(token, message) {
   setAdminToken(token);
-  setState({ isAdminUnlocked: true, adminSubTab: 'dashboard' });
+  // The role is unknown until the server says who this is; never keep the previous admin's.
+  setState({ isAdminUnlocked: true, adminAccount: null, adminSubTab: 'dashboard' });
   showToast(message, 'success');
-  await loadData(); // pending items, enquiries, suggestions and the activity log
+  await loadData(); // the account's role and everything that role may see
+  // A load that began before the login is shared and carries no account: ask once more.
+  if (!getState().adminAccount) await loadData();
 }
 
 /** Resolves to true when the username and password were accepted. */
@@ -109,7 +112,7 @@ export async function changeAdminPassword(current, next, confirm) {
 function endAdminSession(message) {
   logAdmin('Admin logout', message);
   setAdminToken('');
-  setState({ isAdminUnlocked: false });
+  setState({ isAdminUnlocked: false, adminAccount: null });
   loadData(); // drop admin-only data from this page
 }
 
